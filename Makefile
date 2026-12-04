@@ -30,5 +30,14 @@ clean:
 test:
 	$(GOTEST) -v ./...
 
+# Render the Graphviz diagrams of the documentation to SVG (needs graphviz)
+DIAGRAMS=$(patsubst %.dot,%.svg,$(wildcard doc/*/diagrams/*.dot))
+diagrams: $(DIAGRAMS)
+
+%.svg: %.dot
+	dot -Tsvg $< -o $@
+
+.PHONY: diagrams
+
 # Default target
 all: build-norn build-norn-client

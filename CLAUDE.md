@@ -12,8 +12,11 @@ separate `firmware` repo (`github.com/nornforge/firmware`), which imports `pkg/n
 - `cmd/cli/` – `norn`, the CLI talking to the device over a serial port (`on`, `off`, `get`, `boot`, `version`,
   `list`, `server`)
 - `cmd/client/` – `norn-client`, the CLI talking to a running `norn server` over REST
-- `server/` – the REST server (`/api/v1/relay/{index}/value`, `/api/v2/info`)
+- `server/` – the REST server (`/api/v1/relay/{index}/value`, `/api/v2/info`, `/api/v2/channels`)
 - `version/` – program version, injected at build time
+- `schema/` – JSON schema of the server configuration file (`--config`); `server/schema_test.go` keeps it in sync
+  with the Go structs
+- `doc/architecture/` – design documents; diagrams as Graphviz `.dot` with the rendered `.svg` next to them
 - `scripts/systemd/` – unit file shipped in the release archive
 - `.goreleaser.yml` – release build (linux amd64/arm64, both binaries)
 - `.devcontainer/` – dev container (Go, GoReleaser pinned in `postCreateCommand.sh`)
@@ -26,6 +29,7 @@ go test ./...       # tests
 tinygo test ./pkg/norn                               # pkg/norn tests with TinyGo, as the firmware builds it
 tinygo test -c -o /tmp/n.elf -target=pico ./pkg/norn # build pkg/norn for the Pico
 golangci-lint run   # lint (ships with the dev container image)
+make diagrams       # render doc/*/diagrams/*.dot to SVG; commit both
 ```
 
 The version is injected via `-ldflags "-X github.com/nornforge/norn/version.VersionInput=<version>"`.

@@ -1,0 +1,30 @@
+// Components involved in the channel tags (stage 1)
+digraph overview {
+    graph [rankdir=TB, bgcolor=white, fontname="Helvetica", fontsize=14, nodesep=0.5, ranksep=0.55, pad=0.2]
+    node  [shape=box, style="rounded,filled", fillcolor="#eef3fb", color="#4a6fa5", fontname="Helvetica", fontsize=14, margin="0.15,0.08"]
+    edge  [color="#555555", fontname="Helvetica", fontsize=12]
+
+    subgraph cluster_host {
+        label="Host"; style="rounded,dashed"; color="#999999"; fontcolor="#555555"
+        schema   [label="norn-config\n.schema.json", shape=note, fillcolor="#fff7e0", color="#c9a227"]
+        editor   [label="Editor\n(VS Code + YAML)", fillcolor="#f5f5f5", color="#888888"]
+        operator [label="Operator /\nsystemctl reload", shape=ellipse, fillcolor="#f5f5f5", color="#888888"]
+        config   [label="norn.yaml\nlocation, description,\nlabel, device, purpose,\nsupply, console", shape=note, fillcolor="#fff7e0", color="#c9a227"]
+        client   [label="norn-client list"]
+        server   [label="norn server\n--config / NORN_CONFIG"]
+        { rank=same; schema; editor; operator }
+        { rank=same; config; client }
+    }
+
+    subgraph cluster_device {
+        label="Device"; style="rounded,dashed"; color="#999999"; fontcolor="#555555"
+        pico [label="Pico + relays\n(firmware, unaware of tags)", fillcolor="#eaf6ec", color="#3d8b4f"]
+    }
+
+    schema -> editor   [label="checks", style=dashed]
+    editor -> config   [label="writes"]
+    config -> server   [label="read at startup\nand on SIGHUP"]
+    operator -> server [label="SIGHUP", style=dashed]
+    client -> server   [label="GET /api/v2/channels\nGET /api/v2/info"]
+    server -> pico     [label="serial protocol (pkg/norn, unchanged)\nGet per channel for the state"]
+}

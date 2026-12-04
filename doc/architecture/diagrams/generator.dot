@@ -1,0 +1,21 @@
+// Stage 5: generating the configuration from the running server
+digraph generator {
+    graph [rankdir=TB, bgcolor=white, fontname="Helvetica", fontsize=14, nodesep=0.6, ranksep=0.45, pad=0.2]
+    node  [shape=box, style="rounded,filled", fillcolor="#eef3fb", color="#4a6fa5", fontname="Helvetica", fontsize=14, margin="0.15,0.08"]
+    edge  [color="#555555", fontname="Helvetica", fontsize=12]
+
+    op      [label="Operator", shape=ellipse, fillcolor="#f5f5f5", color="#888888"]
+    cmd     [label="norn-client config init\n--location … --description …\n--channel 2=O3C-71 …"]
+    server  [label="running\nnorn server"]
+    build   [label="build yaml.Node tree\n+ schema modeline + comments"]
+    check   [label="validate result\n(schema + Go checks)"]
+    out     [label="norn.yaml", shape=note, fillcolor="#fff7e0", color="#c9a227"]
+    reload  [label="copy to /etc/norn/,\nsystemctl reload norn", fillcolor="#eaf6ec", color="#3d8b4f"]
+
+    op -> cmd [label=" flags (interactive: stage 6)"]
+    cmd -> server [label="GET /api/v2/info (channel range)\nGET /api/v2/channels (current tags)"]
+    { rank=same; cmd; server }
+    cmd -> build
+    server -> build [label="channels, tags", style=dashed]
+    build -> check -> out -> reload
+}

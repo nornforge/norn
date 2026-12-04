@@ -1,0 +1,21 @@
+// Stages of the channel tags
+digraph stages {
+    graph [rankdir=TB, bgcolor=white, fontname="Helvetica", fontsize=14, nodesep=0.35, ranksep=0.45, pad=0.2]
+    node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=13, width=2.6, height=1.3]
+    edge  [color="#555555"]
+
+    s1 [label="Stage 1 – this PR\n\nYAML file, --config, SIGHUP\n/api/v2/channels with state\nnorn-client list\nJSON schema for editors", fillcolor="#eaf6ec", color="#3d8b4f"]
+    s2 [label="Stage 2 – next PR\n\nopt-in writing:\nPATCH /api/v2/channels/{n}\nETag, norn-client tag", fillcolor="#fdeee6", color="#c2602a"]
+    s3 [label="Stage 3\n\npurpose: reset\ncycle as a short pulse", fillcolor="#eef3fb", color="#4a6fa5"]
+    s4 [label="Stage 4\n\nserver validates with\nthe embedded schema", fillcolor="#eef3fb", color="#4a6fa5"]
+    s5 [label="Stage 5\n\nnorn-client config init\nfrom /api/v2/info, flags", fillcolor="#f5f5f5", color="#888888"]
+    s6 [label="Stage 6\n\ninteractive input", fillcolor="#f5f5f5", color="#888888"]
+
+    { rank=same; s1 -> s2 -> s3 }
+    { rank=same; s4 -> s5 -> s6 }
+    // keep the second row under the first
+    s1 -> s4 [style=invis]
+    s2 -> s5 [style=invis]
+    s3 -> s6 [style=invis]
+    s3 -> s4 [constraint=false]
+}

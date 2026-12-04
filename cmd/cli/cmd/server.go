@@ -46,6 +46,19 @@ func serverCommand(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
+	configPath, err := cmd.Flags().GetString("config")
+	if err != nil {
+		return err
+	}
+	// Read before opening the device, so a broken file is reported right away
+	if configPath != "" {
+		conf.Tags, err = server.LoadTags(configPath)
+		if err != nil {
+			return err
+		}
+		conf.ConfigPath = configPath
+	}
+
 	serialPortName, err := rootCmd.PersistentFlags().GetString("device")
 	if err != nil {
 		return err
@@ -79,6 +92,7 @@ var serverCmd = &cobra.Command{
 
 func init() {
 	serverCmd.Flags().Uint16("port", 8080, "The port the relays service is listening on")
+	serverCmd.Flags().String("config", getEnv("NORN_CONFIG", ""), "A YAML file with the location of the device and tags for its channels; read again on SIGHUP")
 	serverCmd.Flags().String("bind", "127.0.0.1", "The address the relays service is binding on")
 	rootCmd.AddCommand(serverCmd)
 }

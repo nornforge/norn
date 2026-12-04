@@ -1,0 +1,255 @@
+# Architecture: device and channel tags
+
+Status: stage 1 implemented on `feat/channel-tags`, stages 2–6 proposed · Issue: [#30](https://github.com/nornforge/norn/issues/30)
+
+A Norn device switches up to eight relays. Without further information, `channel 3` says nothing about what is
+attached to it. This document describes how the host describes the device (where it is, what it is for) and
+its channels (what is attached, what it is used for), how that description is checked, and how it is meant to
+be generated instead of written by hand.
+
+The diagrams are written in Graphviz (`diagrams/*.dot`); `make diagrams` renders them to SVG.
+
+## Decisions
+
+| Question | Decision | Rejected alternative, and why |
+|---|---|---|
+| Where do the tags live? | On the host, in a file read by `norn server` | In the flash of the firmware: needs new command types in `pkg/norn`, a firmware release and a way to write them; the protocol would grow for data the device never uses |
+| How are they maintained? | In the file, read at startup and again on `SIGHUP`; writing over REST is opt-in (stage 2) | Only by editing the file and restarting: too slow for lab setups that change often ([comment on #30](https://github.com/nornforge/norn/issues/30)) |
+| Structure per channel | Fixed fields `label`, `device`, `purpose`, `supply`, `console` | Free key/value pairs: flexible, but nothing the client or sequences ([#31](https://github.com/nornforge/norn/issues/31)) can rely on |
+| `purpose` | One of `power`, `reset` | Free text: `purpose: rest` would silently turn a reset pulse (stage 3) into a full power cycle. Adding a value later breaks no file; removing one would |
+| State in `/api/v2/channels` | Read from the device in the same request, under one reservation of the device | Tags only, state via `/api/v1` per channel: one request per channel, and the states could change in between |
+| A broken file on `SIGHUP` | Keep the tags in use, log the error | Stop the service: a typo would take the relays offline |
+| File format | YAML | JSON: standard library only, but tedious to write by hand and without comments |
+| Schema | JSON Schema, also for YAML | YAML-specific schema languages (Yamale, CUE): less tooling, no editor support out of the box |
+| Generating the file | `norn-client` from the running server | `norn` on the serial port: the port is held by the running service, which would have to be stopped first |
+| Generating with | `yaml.Node` | `text/template`: quoting is left to the template and breaks on ordinary input (see [stage 5](#stage-5-generate-the-file-with-norn-client-config-init)) |
+| Defaults in the schema | No | JSON Schema `default` is only an annotation; names and descriptions are specific to each setup, and the channel count comes from the device |
+
+## Overview
+
+![Components involved in the channel tags](diagrams/overview.svg)
+
+The firmware and the serial protocol do not change. The tags only exist between the configuration file, the
+server and its clients.
+
+The file, given with `norn server --config <file>` or `NORN_CONFIG`; all keys are optional:
+
+```yaml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nornforge/norn/main/schema/norn-config.schema.json
+location: "Lab 2.14, desk A"
+description: "O3C/O3R soak setup"
+channels:
+  2: { label: O3C-71, device: "O3C .71", purpose: power, supply: psu-a, console: "ser2net:2000" }
+  5: { label: O3C-2G, device: "O3C 2GB .69", purpose: power, supply: psu-a, console: "ser2net:2002" }
+```
+
+- `label` is a short name, unique across the channels.
+- `device` says what is attached.
+- `purpose` is `power` or `reset`; `reset` will make `cycle` a short pulse (stage 3).
+- `supply` groups channels on the same power supply: a short on one channel can pull down the others.
+- `console` links the channel to the serial console of the device.
+
+The server reads the file at startup and again on `SIGHUP`. `/api/v2/channels` returns the tags together with
+the state of each channel, read from the device:
+
+```sh
+$ curl -s http://127.0.0.1:8080/api/v2/channels | jq -c '.[]'
+{"index":1,"on":false}
+{"index":2,"on":true,"label":"O3C-71","device":"O3C .71","purpose":"power","supply":"psu-a","console":"ser2net:2000"}
+...
+```
+
+If the device fails to answer for one channel, the request fails with `502 Bad Gateway`; a list with a
+missing state would look like a channel that is off.
+
+`/api/v2/info` gains `device.location` and `device.description`; without tags it is unchanged. `/api/v1` stays
+as it is, since labgrid relies on it. `norn-client list` prints the channels as a table; it also covers the
+missing `norn-client get`.
+
+## Validation: who checks what
+
+A typo such as `lables` must not silently drop a tag, and a tag for a channel the device does not have is a
+mistake in the setup. The checks are split by what each layer can know:
+
+- The **schema** knows the structure of the file. Editors use it while the file is written.
+- Only the **server** knows the device: how many channels it has is answered by the device at startup.
+- Some rules can be expressed in neither JSON Schema nor YAML, e.g. that two channels must not share a label,
+  because JSON Schema cannot compare values across the entries of a map. They are checked in Go.
+
+![Where the configuration file is checked](diagrams/validation.svg)
+
+| Rule | Editor (schema) | Server |
+|---|---|---|
+| Valid YAML, correct indentation | ✓ | ✓ decode, with line number |
+| No unknown keys | ✓ `additionalProperties: false` | ✓ decode with `KnownFields(true)`; schema from stage 4 |
+| Types (`label` is a string …) | ✓ | ✓ |
+| Channel index is a positive number | ✓ `propertyNames` | ✓ decode; channel 0 at the device check |
+| `purpose` is `power` or `reset` | ✓ `enum` | ✓ Go; schema from stage 4 |
+| No two channels with the same label | – | ✓ Go |
+| Tagged channel exists on the device | – | ✓ after `MaxChannels` |
+
+On `SIGHUP` the server runs the same checks. If one fails, it logs the error and keeps the tags it had.
+
+The schema rules for the channels:
+
+```json
+"channels": {
+  "type": "object",
+  "propertyNames": { "pattern": "^[1-9][0-9]*$" },
+  "additionalProperties": { "$ref": "#/$defs/channel" }
+}
+```
+
+What the server reports today:
+
+```text
+$ norn server --config norn.yaml
+Error: norn.yaml: yaml: unmarshal errors:
+  line 3: field lable not found in type server.ChannelTags
+```
+
+### Keeping the schema and the code in sync
+
+The schema and the Go structs describe the same file twice. `server/schema_test.go` prevents them from drifting
+apart:
+
+- The properties of the schema must be exactly the YAML fields of `Tags` and `ChannelTags`.
+- The values of `purpose` in the schema must be exactly `server.Purposes`.
+- A table of cases is run through the schema and through the server. Both must agree, apart from the cases
+  only one of them can decide, which are listed explicitly (channel 0, duplicate labels).
+- The YAML example in the README must be valid for both.
+
+## Stages
+
+![Stages](diagrams/stages.svg)
+
+### Stage 1: file, API, schema for editors
+
+On `feat/channel-tags`:
+
+- `server/tags.go`: loading and checking, `--config` and `NORN_CONFIG`
+- reloading on `SIGHUP`; the systemd unit has `ExecReload`, so `systemctl reload norn` works
+- `/api/v2/channels` with tags and state, location and description in `/api/v2/info`
+- `norn-client list`
+- `schema/norn-config.schema.json`, part of the release archive, plus `server/schema_test.go`
+
+The schema library (`santhosh-tekuri/jsonschema/v6`) is only used by the tests; it is not part of the binaries.
+
+### Stage 2: writing tags over REST
+
+Opt-in with `norn server --allow-tag-write`. Without the flag the API stays read-only.
+
+- `PATCH /api/v2/channels/{n}` changes the tags of one channel; `norn-client tag <n> --label … --device …
+  --console …` and `--clear` use it.
+- The server writes the file back atomically: a temporary file in the same directory, then `rename`.
+- `GET` returns an `ETag`; `PATCH` requires `If-Match`, so two people editing at once do not overwrite each
+  other (`412 Precondition Failed`).
+- The server stores `updated_at` and an `updated_by` given by the client. `updated_by` is not authenticated.
+- `supply` and the planned `protected` can only be changed in the file.
+
+To keep the comments and the layout of a hand-written file, the server edits the `yaml.Node` tree of the file
+instead of encoding the structs again.
+
+### Stage 3: `purpose: reset` makes `cycle` a short pulse
+
+`norn-client cycle` on a channel with `purpose: reset` switches it on for a short pulse instead of switching
+it off and on again with the `--delay`. The client learns the purpose from `/api/v2/channels`.
+
+### Stage 4: the server validates with the schema
+
+The schema is embedded into `norn` and checked at startup, after the YAML has been decoded. The rules then exist
+once, in the schema; the Go check for the purposes goes away. Go keeps only what the schema cannot express:
+unique labels and the comparison with the device.
+
+```go
+//go:embed norn-config.schema.json
+var schemaJSON []byte
+```
+
+`go:embed` cannot reach files outside the package directory, so the schema moves next to the code that embeds
+it (e.g. a small package `schema/` with an `embed.go`); the published path stays the same.
+
+The error then names the path in the document. The YAML decoder also gives the line number, so both are kept:
+
+```text
+Error: norn.yaml: at '/channels/1': additional properties 'lable' not allowed
+```
+
+Cost: the schema library and its dependencies (`golang.org/x/text`, `dlclark/regexp2`) become part of `norn`.
+
+### Stage 5: generate the file with `norn-client config init`
+
+Writing the file by hand risks typos and wrong indentation. A generator avoids both: it asks the running server
+which channels exist and writes a complete, annotated file.
+
+![Generating the configuration from the running server](diagrams/generator.svg)
+
+```sh
+norn-client --url http://lab2-pi:8080 config init \
+    --location "Lab 2.14, desk A" \
+    --description "O3C/O3R soak setup" \
+    --channel 2=O3C-71 \
+    > norn.yaml
+```
+
+- **Source of the channels:** `/api/v2/info` gives the channel range. The generator does not need the serial port,
+  so it also works while the service is running, and from another machine.
+- **Existing tags:** `/api/v2/channels` returns the tags the server currently uses, so the generator can start
+  from them instead of from scratch, and running it again does not lose descriptions.
+- **Output:** every channel of the device appears, untagged ones with a comment, so the file shows what can still
+  be filled in. The schema line is written at the top.
+- **Check before writing:** the result goes through the same checks as in the server (stage 4), so the generator
+  never writes a file the server would refuse.
+
+#### Why `yaml.Node` and not `text/template`
+
+With a template, quoting is up to the template author, and ordinary descriptions break the file:
+
+```go
+tmpl := template.Must(template.New("").Parse("device: {{.}}\n"))
+tmpl.Execute(os.Stdout, "O3C .71 # bench")
+```
+
+```text
+device: O3C .71 # bench    → valid, but the value is "O3C .71"; "# bench" is silently lost
+device: Port: 3            → yaml: mapping values are not allowed in this context
+```
+
+Building a `yaml.Node` tree leaves quoting to the encoder and still allows comments:
+
+```go
+key := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: "1",
+    HeadComment: "# channel 1: not tagged yet"}
+```
+
+```yaml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nornforge/norn/main/schema/norn-config.schema.json
+# Generated by norn-client config init from device 0.1.2 (channels 1-8)
+location: Lab 2.14, desk A
+channels:
+  # channel 1: not tagged yet
+  1: {}
+  2:
+    label: O3C-71
+    device: 'O3C .71 # bench'
+    purpose: power
+```
+
+### Stage 6: interactive input
+
+On top of the flags, `config init --interactive` asks for the location, the description and, channel by channel,
+label, device, purpose, supply and console, with the current values as defaults. Flags come first because they can be
+scripted and tested; the interactive mode only collects the same values.
+
+## Open questions
+
+- **`protected`:** named in #30 as file-only, but not defined yet. A boolean per channel that keeps the
+  channel from being switched over the API? Needed before stage 2.
+- **`purpose` values:** `power` and `reset` so far. More (e.g. `boot` for a boot-mode pin) can be added
+  without breaking files.
+- **Syntax of `--channel` (stage 5):** only the label (`2=O3C-71`), or separate flags per field
+  (`--device 2="O3C .71"`)? Separate flags are easier to read and to quote. `norn-client tag` (stage 2) may make
+  the generator less important.
+- **Sequences ([#31](https://github.com/nornforge/norn/issues/31)):** labels are unique, so sequences could
+  address channels by label. Labels that look like numbers would then be ambiguous; forbidding them before the
+  first release avoids a breaking change later.

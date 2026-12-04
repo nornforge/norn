@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -92,4 +93,41 @@ func (r *Remote) On(channel uint) error {
 func (r *Remote) Off(channel uint) error {
 	payload := []byte("0")
 	return r.SendRequest(channel, payload)
+}
+
+// Channel describes an output channel of the device with its tags and state.
+type Channel struct {
+	Index   uint   `json:"index"`
+	On      bool   `json:"on"`
+	Label   string `json:"label"`
+	Device  string `json:"device"`
+	Purpose string `json:"purpose"`
+	Supply  string `json:"supply"`
+	Console string `json:"console"`
+}
+
+// Channels lists the output channels of the device with their tags and
+// whether they are on.
+func (r *Remote) Channels() ([]Channel, error) {
+	resp, err := r.client.Get(r.url + "/api/v2/channels")
+	if err != nil {
+		return nil, fmt.Errorf("error sending request: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	result, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("error reading response: %w", err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		message := strings.TrimSpace(string(result))
+		if message == "" {
+			message = resp.Status
+		}
+		return nil, fmt.Errorf("%s", message)
+	}
+	var channels []Channel
+	if err := json.Unmarshal(result, &channels); err != nil {
+		return nil, fmt.Errorf("error parsing response: %w", err)
+	}
+	return channels, nil
 }
