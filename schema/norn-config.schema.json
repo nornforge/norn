@@ -39,10 +39,11 @@
           "type": "string"
         },
         "purpose": {
-          "description": "What the channel does for the device: \"power\" switches its supply, \"reset\" drives its reset line",
+          "description": "What the channel does for the device: \"power\" switches its supply, \"reset\" drives its reset line, \"boot-mode\" drives a pin that selects how it boots (e.g. BOOT0)",
           "enum": [
             "power",
-            "reset"
+            "reset",
+            "boot-mode"
           ]
         },
         "supply": {

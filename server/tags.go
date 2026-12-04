@@ -51,7 +51,12 @@ type ChannelTags struct {
 // Purposes are the values a channel's purpose can have. A purpose decides
 // what a client may do with the channel, e.g. a short pulse for reset, so a
 // misspelt one must not be taken for no purpose.
-var Purposes = []string{"power", "reset"}
+//
+// - power switches the supply of the device
+// - reset drives its reset line
+// - boot-mode drives a pin that selects how the device boots, e.g. BOOT0.
+//   Not "boot": norn boot puts the Norn device itself into its bootloader.
+var Purposes = []string{"power", "reset", "boot-mode"}
 
 // LoadTags reads the tags from the YAML file at path.
 func LoadTags(path string) (*Tags, error) {

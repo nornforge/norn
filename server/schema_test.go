@@ -114,6 +114,8 @@ func TestTheSchemaAndTheServerAgree(t *testing.T) {
 		{"misspelt channel key", "channels:\n  1:\n    lable: x\n", false, false},
 		{"label is no string", "channels:\n  1:\n    label: [a, b]\n", false, false},
 		{"index is no number", "channels:\n  power:\n    label: x\n", false, false},
+		{"boot-mode", "channels:\n  3: { label: dut-boot, purpose: boot-mode }\n", true, true},
+		{"boot is no purpose", "channels:\n  3: { purpose: boot }\n", false, false},
 		{"unknown purpose", "channels:\n  1:\n    purpose: rest\n", false, false},
 		{"purpose is a list", "channels:\n  1:\n    purpose: [power]\n", false, false},
 		{"protected", "channels:\n  1: { label: host, protected: true }\n", true, true},

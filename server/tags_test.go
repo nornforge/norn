@@ -71,7 +71,7 @@ func TestTwoChannelsMayShareASupply(t *testing.T) {
 
 func TestAnUnknownPurposeIsAnError(t *testing.T) {
 	_, err := parseTags([]byte("channels:\n  2:\n    purpose: rest\n"))
-	require.EqualError(t, err, `channel 2 has the purpose "rest", expected one of power, reset`)
+	require.EqualError(t, err, `channel 2 has the purpose "rest", expected one of power, reset, boot-mode`)
 }
 
 func TestTagsForAChannelTheDeviceDoesNotHaveAreAnError(t *testing.T) {

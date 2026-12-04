@@ -16,7 +16,7 @@ The diagrams are written in Graphviz (`diagrams/*.dot`); `make diagrams` renders
 | Where do the tags live? | On the host, in a file read by `norn server` | In the flash of the firmware: needs new command types in `pkg/norn`, a firmware release and a way to write them; the protocol would grow for data the device never uses |
 | How are they maintained? | In the file, read at startup and again on `SIGHUP`; writing over REST is opt-in (stage 2) | Only by editing the file and restarting: too slow for lab setups that change often ([comment on #30](https://github.com/nornforge/norn/issues/30)) |
 | Structure per channel | Fixed fields `label`, `device`, `purpose`, `supply`, `console` | Free key/value pairs: flexible, but nothing the client or sequences ([#31](https://github.com/nornforge/norn/issues/31)) can rely on |
-| `purpose` | One of `power`, `reset` | Free text: `purpose: rest` would silently turn a reset pulse (stage 3) into a full power cycle. Adding a value later breaks no file; removing one would |
+| `purpose` | One of `power`, `reset`, `boot-mode` | Free text: `purpose: rest` would silently turn a reset pulse (stage 3) into a full power cycle. Adding a value later breaks no file; removing one would. `boot-mode` rather than `boot`, since `norn boot` already means the bootloader of the Norn device itself |
 | State in `/api/v2/channels` | Read from the device in the same request, under one reservation of the device | Tags only, state via `/api/v1` per channel: one request per channel, and the states could change in between |
 | A broken file on `SIGHUP` | Keep the tags in use, log the error | Stop the service: a typo would take the relays offline |
 | `protected` | A boolean per channel, set only in the file: the channel can be neither switched over `/api/v1` nor tagged (`403`) | Only blocking tag writes: `--allow-tag-write` already covers that per server, and the point is to keep e.g. the supply of the host from being switched off by accident |
@@ -50,7 +50,8 @@ channels:
 
 - `label` is a short name, unique across the channels.
 - `device` says what is attached.
-- `purpose` is `power` or `reset`; `reset` will make `cycle` a short pulse (stage 3).
+- `purpose` is `power`, `reset` or `boot-mode` (a pin that selects how the device boots, e.g. BOOT0); `reset`
+  will make `cycle` a short pulse (stage 3).
 - `supply` groups channels on the same power supply: a short on one channel can pull down the others.
 - `console` links the channel to the serial console of the device.
 
@@ -89,7 +90,7 @@ mistake in the setup. The checks are split by what each layer can know:
 | No unknown keys | ✓ `additionalProperties: false` | ✓ decode with `KnownFields(true)`; schema from stage 4 |
 | Types (`label` is a string …) | ✓ | ✓ |
 | Channel index is a positive number | ✓ `propertyNames` | ✓ decode; channel 0 at the device check |
-| `purpose` is `power` or `reset` | ✓ `enum` | ✓ Go; schema from stage 4 |
+| `purpose` is `power`, `reset` or `boot-mode` | ✓ `enum` | ✓ Go; schema from stage 4 |
 | No two channels with the same label | – | ✓ Go |
 | Tagged channel exists on the device | – | ✓ after `MaxChannels` |
 
@@ -260,8 +261,8 @@ channels:
 
 ## Open questions
 
-- **`purpose` values:** `power` and `reset` so far. More (e.g. `boot` for a boot-mode pin) can be added
-  without breaking files.
+- **`boot-mode` in `cycle`:** so far only a label. Whether `cycle` should hold a `boot-mode` channel while it
+  powers the device on, e.g. to boot it into its own bootloader, is decided together with stage 3.
 - **Syntax of `--channel` (stage 5):** only the label (`2=O3C-71`), or separate flags per field
   (`--device 2="O3C .71"`)? Separate flags are easier to read and to quote. `norn-client tag` (stage 2) may make
   the generator less important.

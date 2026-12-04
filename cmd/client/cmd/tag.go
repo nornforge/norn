@@ -105,7 +105,7 @@ func author() string {
 func addTagFlags(cmd *cobra.Command) {
 	cmd.Flags().String("label", "", "short name of the channel, unique on the device")
 	cmd.Flags().String("device", "", "what is attached to the channel")
-	cmd.Flags().String("purpose", "", "power or reset")
+	cmd.Flags().String("purpose", "", "power, reset or boot-mode")
 	cmd.Flags().String("console", "", "where the serial console of the device is, e.g. ser2net:2000")
 	cmd.Flags().Bool("clear", false, "remove label, device, purpose and console")
 }
