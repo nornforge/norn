@@ -31,8 +31,11 @@
       "additionalProperties": false,
       "properties": {
         "label": {
-          "description": "Short name of the channel, e.g. \"O3C-71\"; unique across all channels",
-          "type": "string"
+          "description": "Short name of the channel, e.g. \"O3C-71\"; unique across all channels, and not a number, so it cannot be mistaken for a channel index",
+          "type": "string",
+          "not": {
+            "pattern": "^[0-9]+$"
+          }
         },
         "device": {
           "description": "What is attached to the channel, e.g. \"O3C .71\"",

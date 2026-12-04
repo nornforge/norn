@@ -48,7 +48,7 @@ channels:
   5: { label: O3C-2G, device: "O3C 2GB .69", purpose: power, supply: psu-a, console: "ser2net:2002" }
 ```
 
-- `label` is a short name, unique across the channels.
+- `label` is a short name, unique across the channels. It must not be a number, so `2` always means channel 2.
 - `device` says what is attached.
 - `purpose` is `power`, `reset` or `boot-mode` (a pin that selects how the device boots, e.g. BOOT0); `reset`
   will make `cycle` a short pulse (stage 3).
@@ -92,6 +92,7 @@ mistake in the setup. The checks are split by what each layer can know:
 | Channel index is a positive number | ✓ `propertyNames` | ✓ decode; channel 0 at the device check |
 | `purpose` is `power`, `reset` or `boot-mode` | ✓ `enum` | ✓ Go; schema from stage 4 |
 | No two channels with the same label | – | ✓ Go |
+| A label is not a number | ✓ `not: {pattern: "^[0-9]+$"}` | ✓ Go |
 | Tagged channel exists on the device | – | ✓ after `MaxChannels` |
 
 On `SIGHUP` the server runs the same checks. If one fails, it logs the error and keeps the tags it had.
@@ -267,5 +268,5 @@ channels:
   (`--device 2="O3C .71"`)? Separate flags are easier to read and to quote. `norn-client tag` (stage 2) may make
   the generator less important.
 - **Sequences ([#31](https://github.com/nornforge/norn/issues/31)):** labels are unique, so sequences could
-  address channels by label. Labels that look like numbers would then be ambiguous; forbidding them before the
-  first release avoids a breaking change later. Sequences must also respect `protected`.
+  address channels by label. Labels that are numbers are refused, so a sequence can take an index or a label
+  without ambiguity. Sequences must also respect `protected`.

@@ -112,6 +112,8 @@ func TestTheSchemaAndTheServerAgree(t *testing.T) {
 		{"misspelt top level key", "locaton: Lab 2\n", false, false},
 		{"flow style", "channels:\n  2: { label: x, purpose: power, supply: psu-a }\n", true, true},
 		{"misspelt channel key", "channels:\n  1:\n    lable: x\n", false, false},
+		{"label is a number", "channels:\n  1:\n    label: \"2\"\n", false, false},
+		{"label starts with a number", "channels:\n  1:\n    label: 2a\n", true, true},
 		{"label is no string", "channels:\n  1:\n    label: [a, b]\n", false, false},
 		{"index is no number", "channels:\n  power:\n    label: x\n", false, false},
 		{"boot-mode", "channels:\n  3: { label: dut-boot, purpose: boot-mode }\n", true, true},

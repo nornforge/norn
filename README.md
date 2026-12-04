@@ -201,7 +201,7 @@ channels:
 
 | Key       | Meaning                                                                                       |
 |-----------|-----------------------------------------------------------------------------------------------|
-| `label`   | short name of the channel, unique across all channels                                         |
+| `label`   | short name of the channel, unique across all channels; not a number like `2`, so it cannot be mistaken for a channel index |
 | `device`  | what is attached to the channel                                                               |
 | `purpose` | `power` (switches the supply of the device), `reset` (drives its reset line) or `boot-mode` (drives a pin that selects how it boots, e.g. BOOT0) |
 | `supply`  | the power supply the channel is on; a short on one channel can pull down the others on it     |
@@ -215,7 +215,7 @@ The first line points editors to the [JSON schema](schema/norn-config.schema.jso
 the keys and marks misspelt ones while you type. The schema is also part of the release archive.
 
 The server refuses to start if the file has an unknown key or purpose, tags a channel the device does not
-have, or gives two channels the same label. On `SIGHUP` (`systemctl reload norn`) it reads the file again; if
+have, gives two channels the same label, or uses a number as label. On `SIGHUP` (`systemctl reload norn`) it reads the file again; if
 the new file has one of these mistakes, the server reports it and keeps the tags it had.
 
 `/api/v2/info` then contains `location` and `description` in `device`. `/api/v2/channels` lists all
