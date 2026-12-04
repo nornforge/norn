@@ -203,7 +203,7 @@ channels:
 |-----------|-----------------------------------------------------------------------------------------------|
 | `label`   | short name of the channel, unique across all channels                                         |
 | `device`  | what is attached to the channel                                                               |
-| `purpose` | `power` (switches the supply of the device) or `reset` (drives its reset line)                |
+| `purpose` | `power` (switches the supply of the device), `reset` (drives its reset line) or `boot-mode` (drives a pin that selects how it boots, e.g. BOOT0) |
 | `supply`  | the power supply the channel is on; a short on one channel can pull down the others on it     |
 | `console` | where the serial console of the device is, e.g. a ser2net port                                |
 | `protected` | `true`: the channel can be neither switched nor tagged over the API, e.g. the supply of the host itself |
