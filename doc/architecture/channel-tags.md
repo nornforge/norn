@@ -27,6 +27,7 @@ The diagrams are written in Graphviz (`diagrams/*.dot`); `make diagrams` renders
 | Schema | JSON Schema, also for YAML | YAML-specific schema languages (Yamale, CUE): less tooling, no editor support out of the box |
 | Generating the file | `norn-client` from the running server | `norn` on the serial port: the port is held by the running service, which would have to be stopped first |
 | Generating with | `yaml.Node` | `text/template`: quoting is left to the template and breaks on ordinary input (see [stage 5](#stage-5-generate-the-file-with-norn-client-config-init)) |
+| Flags of `config init` | One repeatable flag per field, named like the key in the file: `--device 2="O3C .71"` | One flag per channel with all fields packed in (`--channel 2=O3C-71:power`): needs its own separators and quoting, and is hard to read |
 | Interactive input | None: the file is written in an editor, which the schema helps with, or with `norn-client tag` | A question-and-answer mode (`config init --interactive`): duplicates what the editor and the flags already do, and needs its own code and tests |
 | Defaults in the schema | No | JSON Schema `default` is only an annotation; names and descriptions are specific to each setup, and the channel count comes from the device |
 
@@ -213,9 +214,14 @@ which channels exist and writes a complete, annotated file.
 norn-client --url http://lab2-pi:8080 config init \
     --location "Lab 2.14, desk A" \
     --description "O3C/O3R soak setup" \
-    --channel 2=O3C-71 \
+    --label 2=O3C-71 --device 2="O3C .71" --purpose 2=power \
+    --label 5=O3C-2G --supply 2=psu-a --supply 5=psu-a \
     > norn.yaml
 ```
+
+- **Flags:** one per field, named like the key in the file and in `norn-client tag` (`--label`, `--device`,
+  `--purpose`, `--supply`, `--console`), each taking `<channel>=<value>` and repeatable. The value is
+  everything after the first `=`, so it needs only the quoting of the shell.
 
 - **Source of the channels:** `/api/v2/info` gives the channel range. The generator does not need the serial port,
   so it also works while the service is running, and from another machine.
@@ -264,9 +270,6 @@ channels:
 
 - **`boot-mode` in `cycle`:** so far only a label. Whether `cycle` should hold a `boot-mode` channel while it
   powers the device on, e.g. to boot it into its own bootloader, is decided together with stage 3.
-- **Syntax of `--channel` (stage 5):** only the label (`2=O3C-71`), or separate flags per field
-  (`--device 2="O3C .71"`)? Separate flags are easier to read and to quote. `norn-client tag` (stage 2) may make
-  the generator less important.
 - **Sequences ([#31](https://github.com/nornforge/norn/issues/31)):** labels are unique, so sequences could
   address channels by label. Labels that are numbers are refused, so a sequence can take an index or a label
   without ambiguity. Sequences must also respect `protected`.
