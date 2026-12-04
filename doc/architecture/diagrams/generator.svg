@@ -28,7 +28,7 @@
 <title>op&#45;&gt;cmd</title>
 <path fill="none" stroke="#555555" d="M108.5,-407.76C108.5,-397.84 108.5,-385.21 108.5,-373.3"/>
 <polygon fill="#555555" stroke="#555555" points="112,-373.1 108.5,-363.1 105,-373.1 112,-373.1"/>
-<text text-anchor="middle" x="189" y="-382.4" font-family="Helvetica,sans-Serif" font-size="12.00"> flags (interactive: stage 6)</text>
+<text text-anchor="middle" x="125" y="-382.4" font-family="Helvetica,sans-Serif" font-size="12.00"> flags</text>
 </g>
 <!-- server -->
 <g id="node3" class="node">

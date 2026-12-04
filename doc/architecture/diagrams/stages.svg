@@ -12,7 +12,7 @@
 <!-- s1 -->
 <g id="node1" class="node">
 <title>s1</title>
-<path fill="#f5f5f5" stroke="#888888" d="M184,-220C184,-220 12,-220 12,-220 6,-220 0,-214 0,-208 0,-208 0,-138 0,-138 0,-132 6,-126 12,-126 12,-126 184,-126 184,-126 190,-126 196,-132 196,-138 196,-138 196,-208 196,-208 196,-214 190,-220 184,-220"/>
+<path fill="#eaf6ec" stroke="#3d8b4f" d="M184,-220C184,-220 12,-220 12,-220 6,-220 0,-214 0,-208 0,-208 0,-138 0,-138 0,-132 6,-126 12,-126 12,-126 184,-126 184,-126 190,-126 196,-132 196,-138 196,-138 196,-208 196,-208 196,-214 190,-220 184,-220"/>
 <text text-anchor="middle" x="98" y="-205.1" font-family="Helvetica,sans-Serif" font-size="13.00">Stage 1 – done (#34)</text>
 <text text-anchor="middle" x="98" y="-176.1" font-family="Helvetica,sans-Serif" font-size="13.00">YAML file, &#45;&#45;config, SIGHUP</text>
 <text text-anchor="middle" x="98" y="-162.1" font-family="Helvetica,sans-Serif" font-size="13.00">/api/v2/channels with state</text>
@@ -23,7 +23,7 @@
 <g id="node2" class="node">
 <title>s2</title>
 <path fill="#eaf6ec" stroke="#3d8b4f" d="M409,-220C409,-220 233,-220 233,-220 227,-220 221,-214 221,-208 221,-208 221,-138 221,-138 221,-132 227,-126 233,-126 233,-126 409,-126 409,-126 415,-126 421,-132 421,-138 421,-138 421,-208 421,-208 421,-214 415,-220 409,-220"/>
-<text text-anchor="middle" x="321" y="-198.1" font-family="Helvetica,sans-Serif" font-size="13.00">Stage 2 – this PR</text>
+<text text-anchor="middle" x="321" y="-198.1" font-family="Helvetica,sans-Serif" font-size="13.00">Stage 2 – done (#35)</text>
 <text text-anchor="middle" x="321" y="-169.1" font-family="Helvetica,sans-Serif" font-size="13.00">opt&#45;in writing, protected:</text>
 <text text-anchor="middle" x="321" y="-155.1" font-family="Helvetica,sans-Serif" font-size="13.00">PATCH /api/v2/channels/{n}</text>
 <text text-anchor="middle" x="321" y="-141.1" font-family="Helvetica,sans-Serif" font-size="13.00">ETag, norn&#45;client tag</text>
@@ -37,10 +37,10 @@
 <!-- s4 -->
 <g id="node4" class="node">
 <title>s4</title>
-<path fill="#eef3fb" stroke="#4a6fa5" d="M185.5,-94C185.5,-94 22.5,-94 22.5,-94 16.5,-94 10.5,-88 10.5,-82 10.5,-82 10.5,-12 10.5,-12 10.5,-6 16.5,0 22.5,0 22.5,0 185.5,0 185.5,0 191.5,0 197.5,-6 197.5,-12 197.5,-12 197.5,-82 197.5,-82 197.5,-88 191.5,-94 185.5,-94"/>
-<text text-anchor="middle" x="104" y="-65.1" font-family="Helvetica,sans-Serif" font-size="13.00">Stage 4</text>
-<text text-anchor="middle" x="104" y="-36.1" font-family="Helvetica,sans-Serif" font-size="13.00">server validates with</text>
-<text text-anchor="middle" x="104" y="-22.1" font-family="Helvetica,sans-Serif" font-size="13.00">the embedded schema</text>
+<path fill="#eef3fb" stroke="#4a6fa5" d="M184.5,-94C184.5,-94 21.5,-94 21.5,-94 15.5,-94 9.5,-88 9.5,-82 9.5,-82 9.5,-12 9.5,-12 9.5,-6 15.5,0 21.5,0 21.5,0 184.5,0 184.5,0 190.5,0 196.5,-6 196.5,-12 196.5,-12 196.5,-82 196.5,-82 196.5,-88 190.5,-94 184.5,-94"/>
+<text text-anchor="middle" x="103" y="-65.1" font-family="Helvetica,sans-Serif" font-size="13.00">Stage 4</text>
+<text text-anchor="middle" x="103" y="-36.1" font-family="Helvetica,sans-Serif" font-size="13.00">server validates with</text>
+<text text-anchor="middle" x="103" y="-22.1" font-family="Helvetica,sans-Serif" font-size="13.00">the embedded schema</text>
 </g>
 <!-- s1&#45;&gt;s4 -->
 <!-- s3 -->
@@ -60,37 +60,23 @@
 <!-- s5 -->
 <g id="node5" class="node">
 <title>s5</title>
-<path fill="#f5f5f5" stroke="#888888" d="M402.5,-94C402.5,-94 239.5,-94 239.5,-94 233.5,-94 227.5,-88 227.5,-82 227.5,-82 227.5,-12 227.5,-12 227.5,-6 233.5,0 239.5,0 239.5,0 402.5,0 402.5,0 408.5,0 414.5,-6 414.5,-12 414.5,-12 414.5,-82 414.5,-82 414.5,-88 408.5,-94 402.5,-94"/>
-<text text-anchor="middle" x="321" y="-65.1" font-family="Helvetica,sans-Serif" font-size="13.00">Stage 5</text>
-<text text-anchor="middle" x="321" y="-36.1" font-family="Helvetica,sans-Serif" font-size="13.00">norn&#45;client config init</text>
-<text text-anchor="middle" x="321" y="-22.1" font-family="Helvetica,sans-Serif" font-size="13.00">from /api/v2/info, flags</text>
+<path fill="#f5f5f5" stroke="#888888" d="M399.5,-94C399.5,-94 236.5,-94 236.5,-94 230.5,-94 224.5,-88 224.5,-82 224.5,-82 224.5,-12 224.5,-12 224.5,-6 230.5,0 236.5,0 236.5,0 399.5,0 399.5,0 405.5,0 411.5,-6 411.5,-12 411.5,-12 411.5,-82 411.5,-82 411.5,-88 405.5,-94 399.5,-94"/>
+<text text-anchor="middle" x="318" y="-65.1" font-family="Helvetica,sans-Serif" font-size="13.00">Stage 5</text>
+<text text-anchor="middle" x="318" y="-36.1" font-family="Helvetica,sans-Serif" font-size="13.00">norn&#45;client config init</text>
+<text text-anchor="middle" x="318" y="-22.1" font-family="Helvetica,sans-Serif" font-size="13.00">from /api/v2/info, flags</text>
 </g>
 <!-- s2&#45;&gt;s5 -->
 <!-- s3&#45;&gt;s4 -->
-<g id="edge8" class="edge">
+<g id="edge6" class="edge">
 <title>s3&#45;&gt;s4</title>
-<path fill="none" stroke="#555555" d="M446.26,-130.1C441.81,-128.62 437.38,-127.24 433,-126 338.78,-99.32 309.4,-120.06 215,-94 212.4,-93.28 209.79,-92.52 207.16,-91.72"/>
-<polygon fill="#555555" stroke="#555555" points="208.19,-88.38 197.6,-88.67 206.06,-95.05 208.19,-88.38"/>
+<path fill="none" stroke="#555555" d="M446.27,-129.78C442.15,-128.42 438.05,-127.15 434,-126 338.09,-98.81 308.04,-120.71 212,-94 210.11,-93.47 208.2,-92.92 206.29,-92.35"/>
+<polygon fill="#555555" stroke="#555555" points="207.29,-88.99 196.7,-89.31 205.17,-95.67 207.29,-88.99"/>
 </g>
-<!-- s6 -->
-<g id="node6" class="node">
-<title>s6</title>
-<path fill="#f5f5f5" stroke="#888888" d="M617.5,-94C617.5,-94 454.5,-94 454.5,-94 448.5,-94 442.5,-88 442.5,-82 442.5,-82 442.5,-12 442.5,-12 442.5,-6 448.5,0 454.5,0 454.5,0 617.5,0 617.5,0 623.5,0 629.5,-6 629.5,-12 629.5,-12 629.5,-82 629.5,-82 629.5,-88 623.5,-94 617.5,-94"/>
-<text text-anchor="middle" x="536" y="-58.1" font-family="Helvetica,sans-Serif" font-size="13.00">Stage 6</text>
-<text text-anchor="middle" x="536" y="-29.1" font-family="Helvetica,sans-Serif" font-size="13.00">interactive input</text>
-</g>
-<!-- s3&#45;&gt;s6 -->
 <!-- s4&#45;&gt;s5 -->
 <g id="edge3" class="edge">
 <title>s4&#45;&gt;s5</title>
-<path fill="none" stroke="#555555" d="M197.67,-47C204.09,-47 210.52,-47 216.95,-47"/>
-<polygon fill="#555555" stroke="#555555" points="217.05,-50.5 227.05,-47 217.05,-43.5 217.05,-50.5"/>
-</g>
-<!-- s5&#45;&gt;s6 -->
-<g id="edge4" class="edge">
-<title>s5&#45;&gt;s6</title>
-<path fill="none" stroke="#555555" d="M414.64,-47C420.37,-47 426.1,-47 431.83,-47"/>
-<polygon fill="#555555" stroke="#555555" points="432.14,-50.5 442.14,-47 432.14,-43.5 432.14,-50.5"/>
+<path fill="none" stroke="#555555" d="M196.64,-47C202.37,-47 208.1,-47 213.83,-47"/>
+<polygon fill="#555555" stroke="#555555" points="214.14,-50.5 224.14,-47 214.14,-43.5 214.14,-50.5"/>
 </g>
 </g>
 </svg>

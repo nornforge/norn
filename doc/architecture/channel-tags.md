@@ -1,6 +1,6 @@
 # Architecture: device and channel tags
 
-Status: stage 1 implemented ([#34](https://github.com/nornforge/norn/pull/34)), stage 2 on `feat/tag-write`, stages 3–6 proposed · Issue: [#30](https://github.com/nornforge/norn/issues/30)
+Status: stages 1 and 2 implemented ([#34](https://github.com/nornforge/norn/pull/34), [#35](https://github.com/nornforge/norn/pull/35)), stages 3–5 proposed · Issue: [#30](https://github.com/nornforge/norn/issues/30)
 
 A Norn device switches up to eight relays. Without further information, `channel 3` says nothing about what is
 attached to it. This document describes how the host describes the device (where it is, what it is for) and
@@ -27,6 +27,7 @@ The diagrams are written in Graphviz (`diagrams/*.dot`); `make diagrams` renders
 | Schema | JSON Schema, also for YAML | YAML-specific schema languages (Yamale, CUE): less tooling, no editor support out of the box |
 | Generating the file | `norn-client` from the running server | `norn` on the serial port: the port is held by the running service, which would have to be stopped first |
 | Generating with | `yaml.Node` | `text/template`: quoting is left to the template and breaks on ordinary input (see [stage 5](#stage-5-generate-the-file-with-norn-client-config-init)) |
+| Interactive input | None: the file is written in an editor, which the schema helps with, or with `norn-client tag` | A question-and-answer mode (`config init --interactive`): duplicates what the editor and the flags already do, and needs its own code and tests |
 | Defaults in the schema | No | JSON Schema `default` is only an annotation; names and descriptions are specific to each setup, and the channel count comes from the device |
 
 ## Overview
@@ -141,7 +142,7 @@ The schema library (`santhosh-tekuri/jsonschema/v6`) is only used by the tests; 
 
 ### Stage 2: writing tags over REST
 
-On `feat/tag-write`. Opt-in with `norn server --allow-tag-write` or `NORN_ALLOW_TAG_WRITE=true`; without it,
+Implemented in [#35](https://github.com/nornforge/norn/pull/35). Opt-in with `norn server --allow-tag-write` or `NORN_ALLOW_TAG_WRITE=true`; without it,
 `PATCH` returns `403`.
 
 ![Writing the tags of a channel](diagrams/write.svg)
@@ -256,12 +257,6 @@ channels:
     device: 'O3C .71 # bench'
     purpose: power
 ```
-
-### Stage 6: interactive input
-
-On top of the flags, `config init --interactive` asks for the location, the description and, channel by channel,
-label, device, purpose, supply and console, with the current values as defaults. Flags come first because they can be
-scripted and tested; the interactive mode only collects the same values.
 
 ## Open questions
 
