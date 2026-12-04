@@ -16,7 +16,7 @@ The diagrams are written in Graphviz (`diagrams/*.dot`); `make diagrams` renders
 | Where do the tags live? | On the host, in a file read by `norn server` | In the flash of the firmware: needs new command types in `pkg/norn`, a firmware release and a way to write them; the protocol would grow for data the device never uses |
 | How are they maintained? | In the file, read at startup and again on `SIGHUP`; writing over REST is opt-in (stage 2) | Only by editing the file and restarting: too slow for lab setups that change often ([comment on #30](https://github.com/nornforge/norn/issues/30)) |
 | Structure per channel | Fixed fields `label`, `device`, `purpose`, `supply`, `console` | Free key/value pairs: flexible, but nothing the client or sequences ([#31](https://github.com/nornforge/norn/issues/31)) can rely on |
-| `purpose` | One of `power`, `reset`, `boot-mode` | Free text: `purpose: rest` would silently turn a reset pulse (stage 3) into a full power cycle. Adding a value later breaks no file; removing one would. `boot-mode` rather than `boot`, since `norn boot` already means the bootloader of the Norn device itself |
+| `purpose` | One of `power`, `reset`, `boot-mode` | Free text: a sequence ([#31](https://github.com/nornforge/norn/issues/31)) or a client that acts on the purpose would silently skip `purpose: rest`. Adding a value later breaks no file; removing one would. `boot-mode` rather than `boot`, since `norn boot` already means the bootloader of the Norn device itself |
 | State in `/api/v2/channels` | Read from the device in the same request, under one reservation of the device | Tags only, state via `/api/v1` per channel: one request per channel, and the states could change in between |
 | A broken file on `SIGHUP` | Keep the tags in use, log the error | Stop the service: a typo would take the relays offline |
 | `protected` | A boolean per channel, set only in the file: the channel can be neither switched over `/api/v1` nor tagged (`403`) | Only blocking tag writes: `--allow-tag-write` already covers that per server, and the point is to keep e.g. the supply of the host from being switched off by accident |
@@ -51,8 +51,7 @@ channels:
 
 - `label` is a short name, unique across the channels. It must not be a number, so `2` always means channel 2.
 - `device` says what is attached.
-- `purpose` is `power`, `reset` or `boot-mode` (a pin that selects how the device boots, e.g. BOOT0); `reset`
-  will make `cycle` a short pulse (stage 3).
+- `purpose` is `power`, `reset` or `boot-mode` (a pin that selects how the device boots, e.g. BOOT0).
 - `supply` groups channels on the same power supply: a short on one channel can pull down the others.
 - `console` links the channel to the serial console of the device.
 
@@ -176,10 +175,20 @@ normalizes the spacing inside `{ }` and may change the quotes of the values it w
   2: {label: O3C-71, device: "O3C .71", purpose: power, console: 'ser2net:2000', updated_at: "2026-12-04T16:30:00Z", updated_by: ch@lab} # bench 1
 ```
 
-### Stage 3: `purpose: reset` makes `cycle` a short pulse
+### Stage 3: sequences
 
-`norn-client cycle` on a channel with `purpose: reset` switches it on for a short pulse instead of switching
-it off and on again with the `--delay`. The client learns the purpose from `/api/v2/channels`.
+Designed in [#31](https://github.com/nornforge/norn/issues/31). Named sequences in the same file switch
+channels in a fixed order with fixed waits, e.g. to start a device in its bootloader: hold BOOT0, pulse reset,
+release BOOT0. A reset pulse is just a short sequence, so `cycle` stays a plain off/on.
+
+- Steps address channels by `label` and `activate` or `deactivate` them; a new file-only field
+  `inverted: true` per channel describes NC wiring once.
+- At most 16 steps; `wait` takes integer milliseconds, at most 16384 (2¹⁴, about 16 s); longer waits are several steps.
+  A sequence therefore lasts at most about 4 minutes.
+- The server runs a sequence and reserves only the channels it uses. A run that fails deactivates all of
+  them; a successful run leaves them as its last step did.
+- Checked when the file is loaded, like the tags: unknown labels, `protected` channels, invalid waits.
+- No templates: identical devices get copies of the sequence.
 
 ### Stage 4: the server validates with the schema
 
@@ -268,8 +277,5 @@ channels:
 
 ## Open questions
 
-- **`boot-mode` in `cycle`:** so far only a label. Whether `cycle` should hold a `boot-mode` channel while it
-  powers the device on, e.g. to boot it into its own bootloader, is decided together with stage 3.
-- **Sequences ([#31](https://github.com/nornforge/norn/issues/31)):** labels are unique, so sequences could
-  address channels by label. Labels that are numbers are refused, so a sequence can take an index or a label
-  without ambiguity. Sequences must also respect `protected`.
+- **Sequences ([#31](https://github.com/nornforge/norn/issues/31)):** the open points of the design are tracked
+  in the issue.
