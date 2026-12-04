@@ -6,7 +6,7 @@ digraph stages {
 
     s1 [label="Stage 1 – done (#34)\n\nYAML file, --config, SIGHUP\n/api/v2/channels with state\nnorn-client list\nJSON schema for editors", fillcolor="#eaf6ec", color="#3d8b4f"]
     s2 [label="Stage 2 – done (#35)\n\nopt-in writing, protected:\nPATCH /api/v2/channels/{n}\nETag, norn-client tag", fillcolor="#eaf6ec", color="#3d8b4f"]
-    s3 [label="Stage 3\n\npurpose: reset\ncycle as a short pulse", fillcolor="#eef3fb", color="#4a6fa5"]
+    s3 [label="Stage 3 – #31\n\nsequences, e.g.\nhold BOOT0, pulse reset", fillcolor="#eef3fb", color="#4a6fa5"]
     s4 [label="Stage 4\n\nserver validates with\nthe embedded schema", fillcolor="#eef3fb", color="#4a6fa5"]
     s5 [label="Stage 5\n\nnorn-client config init\nfrom /api/v2/info, flags", fillcolor="#f5f5f5", color="#888888"]
 

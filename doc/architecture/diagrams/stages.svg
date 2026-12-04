@@ -47,9 +47,9 @@
 <g id="node3" class="node">
 <title>s3</title>
 <path fill="#eef3fb" stroke="#4a6fa5" d="M621.5,-220C621.5,-220 458.5,-220 458.5,-220 452.5,-220 446.5,-214 446.5,-208 446.5,-208 446.5,-138 446.5,-138 446.5,-132 452.5,-126 458.5,-126 458.5,-126 621.5,-126 621.5,-126 627.5,-126 633.5,-132 633.5,-138 633.5,-138 633.5,-208 633.5,-208 633.5,-214 627.5,-220 621.5,-220"/>
-<text text-anchor="middle" x="540" y="-191.1" font-family="Helvetica,sans-Serif" font-size="13.00">Stage 3</text>
-<text text-anchor="middle" x="540" y="-162.1" font-family="Helvetica,sans-Serif" font-size="13.00">purpose: reset</text>
-<text text-anchor="middle" x="540" y="-148.1" font-family="Helvetica,sans-Serif" font-size="13.00">cycle as a short pulse</text>
+<text text-anchor="middle" x="540" y="-191.1" font-family="Helvetica,sans-Serif" font-size="13.00">Stage 3 – #31</text>
+<text text-anchor="middle" x="540" y="-162.1" font-family="Helvetica,sans-Serif" font-size="13.00">sequences, e.g.</text>
+<text text-anchor="middle" x="540" y="-148.1" font-family="Helvetica,sans-Serif" font-size="13.00">hold BOOT0, pulse reset</text>
 </g>
 <!-- s2&#45;&gt;s3 -->
 <g id="edge2" class="edge">
