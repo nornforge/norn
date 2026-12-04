@@ -5,7 +5,7 @@ digraph generator {
     edge  [color="#555555", fontname="Helvetica", fontsize=12]
 
     op      [label="Operator", shape=ellipse, fillcolor="#f5f5f5", color="#888888"]
-    cmd     [label="norn-client config init\n--location … --description …\n--channel 2=O3C-71 …"]
+    cmd     [label="norn-client config init\n--location … --description …\n--label 2=O3C-71 --device 2=… …"]
     server  [label="running\nnorn server"]
     build   [label="build yaml.Node tree\n+ schema modeline + comments"]
     check   [label="validate result\n(schema + Go checks)"]
