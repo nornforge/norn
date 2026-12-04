@@ -12,7 +12,7 @@ digraph generator {
     out     [label="norn.yaml", shape=note, fillcolor="#fff7e0", color="#c9a227"]
     reload  [label="copy to /etc/norn/,\nsystemctl reload norn", fillcolor="#eaf6ec", color="#3d8b4f"]
 
-    op -> cmd [label=" flags (interactive: stage 6)"]
+    op -> cmd [label=" flags"]
     cmd -> server [label="GET /api/v2/info (channel range)\nGET /api/v2/channels (current tags)"]
     { rank=same; cmd; server }
     cmd -> build
