@@ -187,9 +187,18 @@ const testTimeout = 200 * time.Millisecond
 // way Serve does it.
 func startServer(t *testing.T, device *fakeDevice) *httptest.Server {
 	t.Helper()
-	config := &ServerConfig{SerialDevice: device, Timeout: testTimeout}
+	return startServerWithTags(t, device, nil)
+}
+
+// startServerWithTags is startServer with tags from the configuration file.
+func startServerWithTags(t *testing.T, device *fakeDevice, tags *Tags) *httptest.Server {
+	t.Helper()
+	config := &ServerConfig{SerialDevice: device, Timeout: testTimeout, Tags: tags}
 	require.NoError(t, config.getMaxChannels())
 	require.NoError(t, config.getDeviceVersion())
+	if tags != nil {
+		require.NoError(t, tags.checkChannels(minChannel, config.maxChannel))
+	}
 	server := httptest.NewUnstartedServer(newMux(config))
 	// net/http reports misuse of the ResponseWriter, such as writing the
 	// status twice, through this log. A handler must not cause any of it.

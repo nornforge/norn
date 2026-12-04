@@ -3,6 +3,8 @@ Description=Control daemon for the Norn service
 
 [Service]
 ExecStart=/usr/local/bin/norn server
+# Reads the tags file (NORN_CONFIG) again
+ExecReload=/bin/kill -HUP $MAINPID
 Type=simple
 DynamicUser=yes
 # This is required due to the fact the default group for the serial interface is `dialout`

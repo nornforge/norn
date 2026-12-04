@@ -148,7 +148,7 @@ There are only a few elements which are dynamic within the URL: `http://<hostnam
 
 ## REST API v2
 
-The API version 2 serves as a JSON API. Currently there is only support for information query. The returned JSON is pretty self explaining
+The API version 2 serves as a JSON API. Currently there is only support for queries: `/api/v2/info` and `/api/v2/channels`. The returned JSON is pretty self explaining
 
 ```sh
 curl -s http://127.0.0.1:8080/api/v2/info | jq
@@ -182,6 +182,59 @@ curl -s http://127.0.0.1:8080/api/v2/info | jq
 The curl command line option `-s` is to suppress the download status information. We also pipe the output to jq for a better readability.
 
 If the firmware reports a version that is not a semantic version, the numbers are `0` and `string` holds the version as the device sent it.
+
+### Tags: location and channel names
+
+The server can describe where the device is and what is attached to its channels. The tags are kept on
+the host in a YAML file, given with `norn server --config <file>` or the environment variable `NORN_CONFIG`;
+the device knows nothing about them. All keys are optional:
+
+```yaml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nornforge/norn/main/schema/norn-config.schema.json
+location: "Lab 2.14, desk A"
+description: "O3C/O3R soak setup"
+channels:
+  2: { label: O3C-71, device: "O3C .71", purpose: power, supply: psu-a, console: "ser2net:2000" }
+  5: { label: O3C-2G, device: "O3C 2GB .69", purpose: power, supply: psu-a, console: "ser2net:2002" }
+```
+
+| Key       | Meaning                                                                                       |
+|-----------|-----------------------------------------------------------------------------------------------|
+| `label`   | short name of the channel, unique across all channels                                         |
+| `device`  | what is attached to the channel                                                               |
+| `purpose` | `power` (switches the supply of the device) or `reset` (drives its reset line)                |
+| `supply`  | the power supply the channel is on; a short on one channel can pull down the others on it     |
+| `console` | where the serial console of the device is, e.g. a ser2net port                                |
+
+The first line points editors to the [JSON schema](schema/norn-config.schema.json) of the file; with the
+[YAML extension](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml) VS Code then completes
+the keys and marks misspelt ones while you type. The schema is also part of the release archive.
+
+The server refuses to start if the file has an unknown key or purpose, tags a channel the device does not
+have, or gives two channels the same label. On `SIGHUP` (`systemctl reload norn`) it reads the file again; if
+the new file has one of these mistakes, the server reports it and keeps the tags it had.
+
+`/api/v2/info` then contains `location` and `description` in `device`. `/api/v2/channels` lists all
+channels with their tags and whether they are on:
+
+```sh
+curl -s http://127.0.0.1:8080/api/v2/channels | jq -c '.[]'
+{"index":1,"on":false}
+{"index":2,"on":true,"label":"O3C-71","device":"O3C .71","purpose":"power","supply":"psu-a","console":"ser2net:2000"}
+...
+```
+
+`norn-client list` prints the same list as a table:
+
+```text
+CHANNEL  STATE  LABEL   DEVICE       PURPOSE  SUPPLY  CONSOLE
+1        off
+2        on     O3C-71  O3C .71      power    psu-a   ser2net:2000
+...
+```
+
+The design, the split of the checks between schema and server, and the planned generator for the file are
+described in [doc/architecture/channel-tags.md](doc/architecture/channel-tags.md).
 
 
 ## Systemd activation

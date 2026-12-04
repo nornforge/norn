@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/nornforge/norn/main/schema/norn-config.schema.json",
+  "title": "Norn server configuration",
+  "description": "Configuration of `norn server --config`: where the device is and what is attached to its channels. Whether a tagged channel exists on the device is checked by the server at startup.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "location": {
+      "description": "Where the device is, e.g. \"Lab 2, rack 3\"",
+      "type": "string"
+    },
+    "description": {
+      "description": "What the device as a whole is used for",
+      "type": "string"
+    },
+    "channels": {
+      "description": "Tags per channel; the key is the channel index, starting at 1",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[1-9][0-9]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/channel"
+      }
+    }
+  },
+  "$defs": {
+    "channel": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "description": "Short name of the channel, e.g. \"O3C-71\"; unique across all channels",
+          "type": "string"
+        },
+        "device": {
+          "description": "What is attached to the channel, e.g. \"O3C .71\"",
+          "type": "string"
+        },
+        "purpose": {
+          "description": "What the channel does for the device: \"power\" switches its supply, \"reset\" drives its reset line",
+          "enum": [
+            "power",
+            "reset"
+          ]
+        },
+        "supply": {
+          "description": "The power supply the channel is on, e.g. \"psu-a\". Channels on the same supply affect each other: a short on one can pull down the others",
+          "type": "string"
+        },
+        "console": {
+          "description": "Where the serial console of the device is, e.g. \"ser2net:2000\"",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

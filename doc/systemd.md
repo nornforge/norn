@@ -40,6 +40,21 @@ In this example it is `/dev/serial/by-path/pci-0000:00:14.0-usb-0:7.1:1.0`
 Environment="NORN_SERIAL_PORT=/dev/serial/by-path/pci-0000:00:14.0-usb-0:7.1:1.0"  
 ```
 
+## Location and channel tags
+
+To describe the device and its channels (see [Tags in the README](/README.md#tags-location-and-channel-names)),
+put the YAML file e.g. at `/etc/norn/norn.yaml` and point the service to it in the same override:
+
+```ini
+[Service]
+Environment="NORN_CONFIG=/etc/norn/norn.yaml"
+```
+
+The service runs as a dynamic user, so the file must be readable for everyone (`chmod 644`).
+
+After changing the file, `sudo systemctl reload norn` applies it without a restart. If the file has a mistake,
+the service keeps the tags it had; `journalctl -u norn` shows why.
+
 ## Troubleshooting
 
 The example systemd service file was tested on Ubuntu, you maybe have to tweak the group for the serial port access from `dialout` to one which fits your distribution.

@@ -1,0 +1,129 @@
+package server
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"slices"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// Tags describe the device and what is attached to its channels. They are
+// kept on the host, in the configuration file of the server, and are not
+// sent to the device.
+type Tags struct {
+	// Location tells where the device is, e.g. "Lab 2, rack 3"
+	Location string `yaml:"location"`
+	// Description says what the device as a whole is used for
+	Description string `yaml:"description"`
+	// Channels holds the tags per channel index
+	Channels map[uint]ChannelTags `yaml:"channels"`
+}
+
+// ChannelTags describe what is attached to a channel and what it is used for.
+type ChannelTags struct {
+	// Label is a short name of the channel, e.g. "O3C-71"; unique across
+	// all channels
+	Label string `yaml:"label"`
+	// Device is what is attached to the channel, e.g. "O3C .71"
+	Device string `yaml:"device"`
+	// Purpose is what the channel does for the device, one of Purposes
+	Purpose string `yaml:"purpose"`
+	// Supply names the power supply the channel is on. Channels with the
+	// same supply affect each other: a short on one can pull down the others.
+	Supply string `yaml:"supply"`
+	// Console tells where the serial console of the device is, e.g.
+	// "ser2net:2000"
+	Console string `yaml:"console"`
+}
+
+// Purposes are the values a channel's purpose can have. A purpose decides
+// what a client may do with the channel, e.g. a short pulse for reset, so a
+// misspelt one must not be taken for no purpose.
+var Purposes = []string{"power", "reset"}
+
+// LoadTags reads the tags from the YAML file at path.
+func LoadTags(path string) (*Tags, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	tags, err := parseTags(data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return tags, nil
+}
+
+// parseTags decodes tags from YAML. Unknown fields are an error, so a
+// misspelt key does not silently drop a tag.
+func parseTags(data []byte) (*Tags, error) {
+	tags := &Tags{}
+	decoder := yaml.NewDecoder(bytes.NewReader(data))
+	decoder.KnownFields(true)
+	// An empty file is no error: it holds no tags
+	if err := decoder.Decode(tags); err != nil && !errors.Is(err, io.EOF) {
+		return nil, err
+	}
+	if err := tags.checkLabels(); err != nil {
+		return nil, err
+	}
+	if err := tags.checkPurposes(); err != nil {
+		return nil, err
+	}
+	return tags, nil
+}
+
+// checkLabels checks that no two channels have the same label.
+func (t *Tags) checkLabels() error {
+	owner := make(map[string]uint)
+	for _, index := range t.channelIndices() {
+		label := t.Channels[index].Label
+		if label == "" {
+			continue
+		}
+		if other, ok := owner[label]; ok {
+			return fmt.Errorf("channels %d and %d have the same label %q", other, index, label)
+		}
+		owner[label] = index
+	}
+	return nil
+}
+
+// checkPurposes checks that every purpose is one of Purposes.
+func (t *Tags) checkPurposes() error {
+	for _, index := range t.channelIndices() {
+		purpose := t.Channels[index].Purpose
+		if purpose != "" && !slices.Contains(Purposes, purpose) {
+			return fmt.Errorf("channel %d has the purpose %q, expected one of %s",
+				index, purpose, strings.Join(Purposes, ", "))
+		}
+	}
+	return nil
+}
+
+// checkChannels checks that all tagged channels exist on the device.
+func (t *Tags) checkChannels(minChannel, maxChannel int) error {
+	for _, index := range t.channelIndices() {
+		if int(index) < minChannel || int(index) > maxChannel {
+			return fmt.Errorf("tags for channel %d, but the device has the channels [%d,%d]",
+				index, minChannel, maxChannel)
+		}
+	}
+	return nil
+}
+
+// channelIndices returns the indices of the tagged channels in ascending
+// order, so errors do not depend on the order of the map.
+func (t *Tags) channelIndices() []uint {
+	indices := make([]uint, 0, len(t.Channels))
+	for index := range t.Channels {
+		indices = append(indices, index)
+	}
+	slices.Sort(indices)
+	return indices
+}

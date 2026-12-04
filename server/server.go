@@ -9,8 +9,11 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"os/signal"
 	"strconv"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/Masterminds/semver/v3"
@@ -40,6 +43,13 @@ type ServerConfig struct {
 	// QueueTimeout is how long a request waits for the device while other
 	// requests use it. Zero means DefaultQueueTimeout.
 	QueueTimeout time.Duration
+	// Tags describe the device and its channels. nil means no tags. Once
+	// Serve runs, they are replaced only through ReloadTags.
+	Tags *Tags
+	// ConfigPath is the file the tags were read from. When it is set, Serve
+	// reads the file again on SIGHUP.
+	ConfigPath string
+	tagsMutex  sync.RWMutex
 	// busy holds a token while a request uses the device
 	busy     chan struct{}
 	busyOnce sync.Once
@@ -52,7 +62,9 @@ type serverInfo struct {
 
 // A deviceInfo contains all information about the device. This is part of the JSON v2 API
 type deviceInfo struct {
-	Version versionInfo `json:"version"`
+	Version     versionInfo `json:"version"`
+	Location    string      `json:"location,omitempty"`
+	Description string      `json:"description,omitempty"`
 }
 
 // A versionInfo contains all information about a specific components version.
@@ -93,6 +105,18 @@ type info struct {
 	Channels channelInfo `json:"channels"`
 }
 
+// A channel describes one output channel with its tags and its state.
+// This is part of the JSON v2 API
+type channel struct {
+	Index   uint   `json:"index"`
+	On      bool   `json:"on"`
+	Label   string `json:"label,omitempty"`
+	Device  string `json:"device,omitempty"`
+	Purpose string `json:"purpose,omitempty"`
+	Supply  string `json:"supply,omitempty"`
+	Console string `json:"console,omitempty"`
+}
+
 const minChannel = 1 // the lowe bound of the output channels
 
 // newMux creates a new http mux and registers the handler funcs
@@ -103,6 +127,7 @@ func newMux(serv *ServerConfig) http.Handler {
 
 	// API version v2 aka JSON API
 	router.HandleFunc("GET /api/v2/info", serv.info)
+	router.HandleFunc("GET /api/v2/channels", serv.channels)
 
 	return router
 }
@@ -154,9 +179,88 @@ func (serv *ServerConfig) info(w http.ResponseWriter, r *http.Request) {
 			Min: minChannel,
 		},
 	}
+	if tags := serv.currentTags(); tags != nil {
+		response.Device.Location = tags.Location
+		response.Device.Description = tags.Description
+	}
+	replyJSON(w, response)
+}
+
+// channels lists all output channels with their tags and whether they are
+// on. The states are read from the device in one go, so no other request
+// switches a channel in between.
+func (serv *ServerConfig) channels(w http.ResponseWriter, r *http.Request) {
+	if !serv.acquireDevice(w, r) {
+		return
+	}
+	defer serv.releaseDevice()
+
+	tags := serv.currentTags()
+	channels := make([]channel, 0, serv.maxChannel)
+	for index := uint(minChannel); index <= uint(serv.maxChannel); index++ {
+		response, err := serv.execute(norn.Command{Type: norn.Get, Channel: index})
+		if err != nil {
+			message := fmt.Sprintf("reading channel %d: %s", index, err)
+			replyTextContent(w, r, http.StatusBadGateway, message)
+			fmt.Println(message)
+			return
+		}
+		c := channel{Index: index, On: response.Status}
+		if tags != nil {
+			t := tags.Channels[index]
+			c.Label, c.Device, c.Purpose, c.Supply, c.Console = t.Label, t.Device, t.Purpose, t.Supply, t.Console
+		}
+		channels = append(channels, c)
+	}
+	replyJSON(w, channels)
+}
+
+// currentTags returns the tags in use; nil means no tags.
+func (serv *ServerConfig) currentTags() *Tags {
+	serv.tagsMutex.RLock()
+	defer serv.tagsMutex.RUnlock()
+	return serv.Tags
+}
+
+// ReloadTags reads the tags from ConfigPath again. If the file cannot be
+// read, or does not fit the device, the tags in use are kept, so a mistake
+// in the file does not stop the service.
+func (serv *ServerConfig) ReloadTags() error {
+	tags, err := LoadTags(serv.ConfigPath)
+	if err != nil {
+		return err
+	}
+	if err := tags.checkChannels(minChannel, serv.maxChannel); err != nil {
+		return fmt.Errorf("%s: %w", serv.ConfigPath, err)
+	}
+	serv.tagsMutex.Lock()
+	defer serv.tagsMutex.Unlock()
+	serv.Tags = tags
+	return nil
+}
+
+// reloadTagsOnSIGHUP reads the tags again each time the process receives
+// SIGHUP, e.g. from systemctl reload.
+func (serv *ServerConfig) reloadTagsOnSIGHUP() {
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, syscall.SIGHUP)
+	go func() {
+		for range signals {
+			if err := serv.ReloadTags(); err != nil {
+				fmt.Printf("Keeping the tags in use, reloading failed: %s\n", err)
+				continue
+			}
+			fmt.Printf("Reloaded the tags from %s\n", serv.ConfigPath)
+		}
+	}()
+}
+
+// replyJSON creates a JSON http response
+// This is a internal helper function
+func replyJSON(w http.ResponseWriter, content any) {
 	w.Header().Set("Content-Type", "application/json")
 	status := http.StatusOK
-	data, err := json.Marshal(response)
+	data, err := json.Marshal(content)
 	if err != nil {
 		fmt.Printf("Error occured while creating JSON response: %s\n", err.Error())
 		status = http.StatusInternalServerError
@@ -391,6 +495,14 @@ func Serve(server *ServerConfig) error {
 	}
 	if err := server.getDeviceVersion(); err != nil {
 		return err
+	}
+	if server.Tags != nil {
+		if err := server.Tags.checkChannels(minChannel, server.maxChannel); err != nil {
+			return err
+		}
+	}
+	if server.ConfigPath != "" {
+		server.reloadTagsOnSIGHUP()
 	}
 	s := &http.Server{
 		Addr:        fmt.Sprintf("%s:%d", server.BindAddress, server.Port),

@@ -26,9 +26,10 @@ sudo chown -R "$(id -u):$(id -g)" "${HOME}/.config/gh"
 go version
 golangci-lint --version
 
-# Install Bash Autocompletion and helpers
+# Install Bash Autocompletion and helpers; graphviz renders the diagrams in doc/ (make diagrams)
 sudo apt-get update
 sudo apt-get install -q -y bash-completion \
+                           graphviz \
                            jq \
                            wget
 

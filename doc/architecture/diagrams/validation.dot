@@ -1,0 +1,28 @@
+// Where the configuration file is checked, and by whom
+digraph validation {
+    graph [rankdir=TB, bgcolor=white, fontname="Helvetica", fontsize=11, nodesep=0.3, ranksep=0.35, pad=0.2]
+    node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, width=3.2]
+    edge  [color="#555555", fontname="Helvetica", fontsize=9]
+
+    file [label="norn.yaml", shape=note, style=filled, fillcolor="#fff7e0", color="#c9a227", width=1.2]
+
+    subgraph cluster_edit {
+        label="While editing (stage 1)"; style="rounded,dashed"; color="#999999"; fontcolor="#555555"
+        ed [label="Editor: JSON schema\nunknown keys, types, index pattern,\npurpose is power or reset", fillcolor="#f5f5f5", color="#888888"]
+    }
+
+    subgraph cluster_start {
+        label="norn server at startup and on SIGHUP"; style="rounded,dashed"; color="#999999"; fontcolor="#555555"
+        yaml   [label="1. strict YAML decode\nsyntax, unknown keys (with line number)", fillcolor="#eef3fb", color="#4a6fa5"]
+        schema [label="2. embedded JSON schema (stage 2)\nsame rules as the editor", fillcolor="#fdeee6", color="#c2602a"]
+        names  [label="3. Go checks\nunique labels, known purposes", fillcolor="#eef3fb", color="#4a6fa5"]
+        device [label="4. compare with the device\ntagged channels exist (MaxChannels)", fillcolor="#eaf6ec", color="#3d8b4f"]
+    }
+
+    ok  [label="serve", shape=ellipse, style=filled, fillcolor="#eaf6ec", color="#3d8b4f", width=1]
+    err [label="startup: refuse to start\nSIGHUP: keep the tags in use\nwith an error message", shape=ellipse, style=filled, fillcolor="#fbe9e9", color="#b03a3a", width=1]
+
+    file -> ed [style=dashed, label="optional"]
+    file -> yaml -> schema -> names -> device -> ok
+    {yaml schema names device} -> err [color="#b03a3a", style=dotted]
+}
