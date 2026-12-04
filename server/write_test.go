@@ -262,6 +262,10 @@ func TestPatchRejectsTagsTheServerWouldRefuse(t *testing.T) {
 	require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
 	require.Equal(t, `channels 2 and 4 have the same label "host"`, body)
 
+	resp, body = patch(t, server, "2", etag, `{"label": "7"}`)
+	require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
+	require.Contains(t, body, "looks like a channel index")
+
 	resp, body = patch(t, server, "2", etag, `{"purpose": "rest"}`)
 	require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
 	require.Contains(t, body, `purpose "rest"`)

@@ -64,6 +64,17 @@ func TestTwoChannelsMustNotHaveTheSameLabel(t *testing.T) {
 	require.EqualError(t, err, `channels 2 and 5 have the same label "dut"`)
 }
 
+func TestALabelMustNotBeANumber(t *testing.T) {
+	for _, label := range []string{`"2"`, `"007"`, "2"} {
+		_, err := parseTags([]byte("channels:\n  3:\n    label: " + label + "\n"))
+		require.ErrorContains(t, err, "which looks like a channel index", label)
+	}
+	for _, label := range []string{"2a", "O3C-71", "-1", "1.5"} {
+		_, err := parseTags([]byte("channels:\n  3:\n    label: \"" + label + "\"\n"))
+		require.NoError(t, err, label)
+	}
+}
+
 func TestTwoChannelsMayShareASupply(t *testing.T) {
 	_, err := parseTags([]byte("channels:\n  2:\n    supply: psu-a\n  5:\n    supply: psu-a\n"))
 	require.NoError(t, err)

@@ -85,7 +85,9 @@ func parseTags(data []byte) (*Tags, error) {
 	return tags, nil
 }
 
-// checkLabels checks that no two channels have the same label.
+// checkLabels checks that no two channels have the same label, and that no
+// label is a number: where a channel can be given by index or by label, as
+// in sequences, "2" must not mean two channels.
 func (t *Tags) checkLabels() error {
 	owner := make(map[string]uint)
 	for _, index := range t.channelIndices() {
@@ -93,12 +95,25 @@ func (t *Tags) checkLabels() error {
 		if label == "" {
 			continue
 		}
+		if isNumber(label) {
+			return fmt.Errorf("channel %d has the label %q, which looks like a channel index", index, label)
+		}
 		if other, ok := owner[label]; ok {
 			return fmt.Errorf("channels %d and %d have the same label %q", other, index, label)
 		}
 		owner[label] = index
 	}
 	return nil
+}
+
+// isNumber tells whether text consists of digits only.
+func isNumber(text string) bool {
+	for _, r := range text {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return text != ""
 }
 
 // checkPurposes checks that every purpose is one of Purposes.
