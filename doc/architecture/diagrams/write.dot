@@ -1,0 +1,31 @@
+// Stage 2: writing the tags of a channel
+digraph write {
+    graph [rankdir=TB, bgcolor=white, fontname="Helvetica", fontsize=14, nodesep=0.4, ranksep=0.35, pad=0.2]
+    node  [shape=box, style="rounded,filled", fillcolor="#eef3fb", color="#4a6fa5", fontname="Helvetica", fontsize=13, width=3.4]
+    edge  [color="#555555", fontname="Helvetica", fontsize=12]
+
+    get    [label="norn-client tag 2 --console …\nGET /api/v2/channels/2 → ETag"]
+    patch  [label="PATCH /api/v2/channels/2\nIf-Match: ETag"]
+    checks [label="enabled, body, If-Match present\none write at a time"]
+    tags   [label="channel not protected\nETag still current"]
+    disk   [label="file on disk = tags in use"]
+    apply  [label="edit yaml.Node tree\ncheck like a file read at startup"]
+    write  [label="temporary file + rename\nuse the new tags", fillcolor="#eaf6ec", color="#3d8b4f"]
+    done   [label="204 + new ETag", shape=ellipse, fillcolor="#eaf6ec", color="#3d8b4f", width=1.5]
+
+    node [shape=box, style="rounded,filled", fillcolor="#fbe9e9", color="#b03a3a", width=1.6, fontsize=12]
+    e1 [label="403 / 400 / 428"]
+    e2 [label="403 / 412"]
+    e3 [label="409: reload first"]
+    e4 [label="422"]
+
+    get -> patch -> checks -> tags -> disk -> apply -> write -> done
+    { rank=same; checks; e1 }
+    { rank=same; tags; e2 }
+    { rank=same; disk; e3 }
+    { rank=same; apply; e4 }
+    checks -> e1 [color="#b03a3a", style=dotted]
+    tags -> e2 [color="#b03a3a", style=dotted]
+    disk -> e3 [color="#b03a3a", style=dotted]
+    apply -> e4 [color="#b03a3a", style=dotted]
+}

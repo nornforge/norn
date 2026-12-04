@@ -37,6 +37,9 @@ func printChannels(out io.Writer, channels []Channel) error {
 		if c.On {
 			state = "on"
 		}
+		if c.Protected {
+			state += " (protected)"
+		}
 		_, _ = fmt.Fprintf(table, "%d\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			c.Index, state, c.Label, c.Device, c.Purpose, c.Supply, c.Console)
 	}

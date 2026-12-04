@@ -12,7 +12,7 @@ separate `firmware` repo (`github.com/nornforge/firmware`), which imports `pkg/n
 - `cmd/cli/` – `norn`, the CLI talking to the device over a serial port (`on`, `off`, `get`, `boot`, `version`,
   `list`, `server`)
 - `cmd/client/` – `norn-client`, the CLI talking to a running `norn server` over REST
-- `server/` – the REST server (`/api/v1/relay/{index}/value`, `/api/v2/info`, `/api/v2/channels`)
+- `server/` – the REST server (`/api/v1/relay/{index}/value`, `/api/v2/info`, `/api/v2/channels[/{index}]`); tags in `tags.go`, writing them in `write.go` and `tagfile.go`
 - `version/` – program version, injected at build time
 - `schema/` – JSON schema of the server configuration file (`--config`); `server/schema_test.go` keeps it in sync
   with the Go structs

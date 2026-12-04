@@ -55,6 +55,21 @@ The service runs as a dynamic user, so the file must be readable for everyone (`
 After changing the file, `sudo systemctl reload norn` applies it without a restart. If the file has a mistake,
 the service keeps the tags it had; `journalctl -u norn` shows why.
 
+### Writing tags over the API
+
+With writing enabled, the service replaces the file through a temporary file in the same directory, so both
+the file and its directory must be writable by the service. `/etc/norn` is not; use the state directory of the
+service, `/var/lib/norn`, which systemd creates and hands to the dynamic user:
+
+```ini
+[Service]
+Environment="NORN_CONFIG=/var/lib/norn/norn.yaml"
+Environment="NORN_ALLOW_TAG_WRITE=true"
+```
+
+Copy an existing file there (or create an empty one) before starting the service. Edits by hand are still
+possible; run `sudo systemctl reload norn` afterwards, otherwise the server refuses to write over them.
+
 ## Troubleshooting
 
 The example systemd service file was tested on Ubuntu, you maybe have to tweak the group for the serial port access from `dialout` to one which fits your distribution.

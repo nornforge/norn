@@ -52,6 +52,19 @@
         "console": {
           "description": "Where the serial console of the device is, e.g. \"ser2net:2000\"",
           "type": "string"
+        },
+        "protected": {
+          "description": "The channel can be neither switched nor tagged over the API, e.g. the supply of the host itself. Only this file can change it",
+          "type": "boolean"
+        },
+        "updated_at": {
+          "description": "When the tags were last written over the API (RFC 3339); set by the server",
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_by": {
+          "description": "Who wrote the tags last over the API, as the client claims it; set by the server",
+          "type": "string"
         }
       }
     }
