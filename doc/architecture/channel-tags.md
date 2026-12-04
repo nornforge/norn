@@ -1,6 +1,6 @@
 # Architecture: device and channel tags
 
-Status: stage 1 implemented on `feat/channel-tags`, stages 2–6 proposed · Issue: [#30](https://github.com/nornforge/norn/issues/30)
+Status: stage 1 implemented ([#34](https://github.com/nornforge/norn/pull/34)), stage 2 on `feat/tag-write`, stages 3–6 proposed · Issue: [#30](https://github.com/nornforge/norn/issues/30)
 
 A Norn device switches up to eight relays. Without further information, `channel 3` says nothing about what is
 attached to it. This document describes how the host describes the device (where it is, what it is for) and
@@ -19,6 +19,10 @@ The diagrams are written in Graphviz (`diagrams/*.dot`); `make diagrams` renders
 | `purpose` | One of `power`, `reset` | Free text: `purpose: rest` would silently turn a reset pulse (stage 3) into a full power cycle. Adding a value later breaks no file; removing one would |
 | State in `/api/v2/channels` | Read from the device in the same request, under one reservation of the device | Tags only, state via `/api/v1` per channel: one request per channel, and the states could change in between |
 | A broken file on `SIGHUP` | Keep the tags in use, log the error | Stop the service: a typo would take the relays offline |
+| `protected` | A boolean per channel, set only in the file: the channel can be neither switched over `/api/v1` nor tagged (`403`) | Only blocking tag writes: `--allow-tag-write` already covers that per server, and the point is to keep e.g. the supply of the host from being switched off by accident |
+| Writing the file | Edit the `yaml.Node` tree of the file and replace it atomically | Encoding the structs again: loses the comments, the order and the flow style of a hand-written file |
+| Lost updates | One `ETag` per channel, `If-Match` required (`428` without, `412` on a mismatch) | One `ETag` for all tags: two people tagging different channels would get in each other's way |
+| File edited by hand while the server runs | Refuse to write (`409`) until the server has read it again | Apply the patch to the file on disk: the hand edits would go live unseen and unchecked by the client |
 | File format | YAML | JSON: standard library only, but tedious to write by hand and without comments |
 | Schema | JSON Schema, also for YAML | YAML-specific schema languages (Yamale, CUE): less tooling, no editor support out of the box |
 | Generating the file | `norn-client` from the running server | `norn` on the serial port: the port is held by the running service, which would have to be stopped first |
@@ -125,7 +129,7 @@ apart:
 
 ### Stage 1: file, API, schema for editors
 
-On `feat/channel-tags`:
+Implemented in [#34](https://github.com/nornforge/norn/pull/34):
 
 - `server/tags.go`: loading and checking, `--config` and `NORN_CONFIG`
 - reloading on `SIGHUP`; the systemd unit has `ExecReload`, so `systemctl reload norn` works
@@ -137,18 +141,36 @@ The schema library (`santhosh-tekuri/jsonschema/v6`) is only used by the tests; 
 
 ### Stage 2: writing tags over REST
 
-Opt-in with `norn server --allow-tag-write`. Without the flag the API stays read-only.
+On `feat/tag-write`. Opt-in with `norn server --allow-tag-write` or `NORN_ALLOW_TAG_WRITE=true`; without it,
+`PATCH` returns `403`.
 
-- `PATCH /api/v2/channels/{n}` changes the tags of one channel; `norn-client tag <n> --label … --device …
-  --console …` and `--clear` use it.
-- The server writes the file back atomically: a temporary file in the same directory, then `rename`.
-- `GET` returns an `ETag`; `PATCH` requires `If-Match`, so two people editing at once do not overwrite each
-  other (`412 Precondition Failed`).
-- The server stores `updated_at` and an `updated_by` given by the client. `updated_by` is not authenticated.
-- `supply` and the planned `protected` can only be changed in the file.
+![Writing the tags of a channel](diagrams/write.svg)
 
-To keep the comments and the layout of a hand-written file, the server edits the `yaml.Node` tree of the file
-instead of encoding the structs again.
+- `GET /api/v2/channels/{n}` returns one channel with its state and an `ETag` over its tags.
+- `PATCH /api/v2/channels/{n}` takes a JSON merge patch (RFC 7396) of `label`, `device`, `purpose`, `console`
+  and `updated_by`: a string sets a field, `null` removes it. `supply`, `protected` and `updated_at` are
+  refused with `400`; they belong to the file or the server.
+- `If-Match` is required. Patches run one at a time, so of two clients with the same `ETag` exactly one wins.
+- The server checks the result like a file it reads (`422` for a label used twice, an unknown purpose …),
+  then replaces the file through a temporary file and `rename`. The new file keeps the permissions of the old.
+- Before writing, the file on disk must still be the one the server uses, otherwise `409`.
+- The server sets `updated_at`; `updated_by` comes from the client (`norn-client tag` sends `user@host`)
+  and is not checked. A patch without `updated_by` removes the old one rather than keep a wrong author.
+- `protected` channels can be neither tagged nor switched over `/api/v1` (`403`); reading them works.
+- A file with several YAML documents (`---`) is refused: only the first would be written back.
+
+`norn-client tag <n> --label … --device … --purpose … --console …` reads the `ETag` and sends the patch; an
+empty value removes a tag, `--clear` removes all four. `norn-client list` shows protected channels.
+
+The `yaml.Node` tree keeps comments, the order of the keys and the flow style of a channel; the encoder
+normalizes the spacing inside `{ }` and may change the quotes of the values it writes:
+
+```yaml
+# before
+  2: { label: O3C-71, device: "O3C .71", purpose: power } # bench 1
+# after norn-client tag 2 --console ser2net:2000
+  2: {label: O3C-71, device: "O3C .71", purpose: power, console: 'ser2net:2000', updated_at: "2026-12-04T16:30:00Z", updated_by: ch@lab} # bench 1
+```
 
 ### Stage 3: `purpose: reset` makes `cycle` a short pulse
 
@@ -243,8 +265,6 @@ scripted and tested; the interactive mode only collects the same values.
 
 ## Open questions
 
-- **`protected`:** named in #30 as file-only, but not defined yet. A boolean per channel that keeps the
-  channel from being switched over the API? Needed before stage 2.
 - **`purpose` values:** `power` and `reset` so far. More (e.g. `boot` for a boot-mode pin) can be added
   without breaking files.
 - **Syntax of `--channel` (stage 5):** only the label (`2=O3C-71`), or separate flags per field
@@ -252,4 +272,4 @@ scripted and tested; the interactive mode only collects the same values.
   the generator less important.
 - **Sequences ([#31](https://github.com/nornforge/norn/issues/31)):** labels are unique, so sequences could
   address channels by label. Labels that look like numbers would then be ambiguous; forbidding them before the
-  first release avoids a breaking change later.
+  first release avoids a breaking change later. Sequences must also respect `protected`.

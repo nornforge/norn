@@ -3,6 +3,7 @@ package cmd
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -97,19 +98,79 @@ func (r *Remote) Off(channel uint) error {
 
 // Channel describes an output channel of the device with its tags and state.
 type Channel struct {
-	Index   uint   `json:"index"`
-	On      bool   `json:"on"`
-	Label   string `json:"label"`
-	Device  string `json:"device"`
-	Purpose string `json:"purpose"`
-	Supply  string `json:"supply"`
-	Console string `json:"console"`
+	Index     uint   `json:"index"`
+	On        bool   `json:"on"`
+	Label     string `json:"label"`
+	Device    string `json:"device"`
+	Purpose   string `json:"purpose"`
+	Supply    string `json:"supply"`
+	Console   string `json:"console"`
+	Protected bool   `json:"protected"`
+	UpdatedAt string `json:"updated_at"`
+	UpdatedBy string `json:"updated_by"`
 }
 
 // Channels lists the output channels of the device with their tags and
 // whether they are on.
 func (r *Remote) Channels() ([]Channel, error) {
-	resp, err := r.client.Get(r.url + "/api/v2/channels")
+	var channels []Channel
+	if _, err := r.getJSON("/api/v2/channels", &channels); err != nil {
+		return nil, err
+	}
+	return channels, nil
+}
+
+// Channel returns one channel with its tags and state, and the ETag that
+// identifies its tags.
+func (r *Remote) Channel(index uint) (Channel, string, error) {
+	var channel Channel
+	header, err := r.getJSON(fmt.Sprintf("/api/v2/channels/%d", index), &channel)
+	if err != nil {
+		return channel, "", err
+	}
+	return channel, header.Get("ETag"), nil
+}
+
+// ErrChangedMeanwhile is returned by Tag when the tags were changed after
+// they were read.
+var ErrChangedMeanwhile = errors.New("the tags were changed by someone else meanwhile; run the command again")
+
+// Tag changes the tags of a channel. A field that is nil stays as it is, one
+// that points to "" is removed. etag is the ETag the tags were read with.
+func (r *Remote) Tag(index uint, etag string, fields map[string]*string) error {
+	body, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	url := fmt.Sprintf("%s/api/v2/channels/%d", r.url, index)
+	req, err := http.NewRequest(http.MethodPatch, url, bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("error creating request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/merge-patch+json")
+	req.Header.Set("If-Match", etag)
+	resp, err := r.client.Do(req)
+	if err != nil {
+		return fmt.Errorf("error sending request: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	result, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return fmt.Errorf("error reading response: %w", err)
+	}
+	switch resp.StatusCode {
+	case http.StatusNoContent, http.StatusOK:
+		return nil
+	case http.StatusPreconditionFailed:
+		return ErrChangedMeanwhile
+	default:
+		return errorFromResponse(resp, result)
+	}
+}
+
+// getJSON reads the JSON at path into value and returns the headers.
+func (r *Remote) getJSON(path string, value any) (http.Header, error) {
+	resp, err := r.client.Get(r.url + path)
 	if err != nil {
 		return nil, fmt.Errorf("error sending request: %w", err)
 	}
@@ -119,15 +180,20 @@ func (r *Remote) Channels() ([]Channel, error) {
 		return nil, fmt.Errorf("error reading response: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		message := strings.TrimSpace(string(result))
-		if message == "" {
-			message = resp.Status
-		}
-		return nil, fmt.Errorf("%s", message)
+		return nil, errorFromResponse(resp, result)
 	}
-	var channels []Channel
-	if err := json.Unmarshal(result, &channels); err != nil {
+	if err := json.Unmarshal(result, value); err != nil {
 		return nil, fmt.Errorf("error parsing response: %w", err)
 	}
-	return channels, nil
+	return resp.Header, nil
+}
+
+// errorFromResponse turns a failed response into an error with the message
+// of the server, or the status if there is none.
+func errorFromResponse(resp *http.Response, body []byte) error {
+	message := strings.TrimSpace(string(body))
+	if message == "" {
+		message = resp.Status
+	}
+	return errors.New(message)
 }

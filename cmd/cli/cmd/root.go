@@ -53,6 +53,7 @@ Note:
 Environment Variables:
   NORN_SERIAL_PORT: Defines the default serial port to be used.
   NORN_CONFIG: Defines the default configuration file of the server (--config).
+  NORN_ALLOW_TAG_WRITE: Set to true to allow clients to write tags (--allow-tag-write).
 
 `,
 }

@@ -148,7 +148,7 @@ There are only a few elements which are dynamic within the URL: `http://<hostnam
 
 ## REST API v2
 
-The API version 2 serves as a JSON API. Currently there is only support for queries: `/api/v2/info` and `/api/v2/channels`. The returned JSON is pretty self explaining
+The API version 2 serves as a JSON API. It has `/api/v2/info`, `/api/v2/channels` and, to change tags, `/api/v2/channels/<n>`. The returned JSON is pretty self explaining
 
 ```sh
 curl -s http://127.0.0.1:8080/api/v2/info | jq
@@ -196,6 +196,7 @@ description: "O3C/O3R soak setup"
 channels:
   2: { label: O3C-71, device: "O3C .71", purpose: power, supply: psu-a, console: "ser2net:2000" }
   5: { label: O3C-2G, device: "O3C 2GB .69", purpose: power, supply: psu-a, console: "ser2net:2002" }
+  8: { label: host, device: "this Raspberry Pi", purpose: power, protected: true }
 ```
 
 | Key       | Meaning                                                                                       |
@@ -205,6 +206,9 @@ channels:
 | `purpose` | `power` (switches the supply of the device) or `reset` (drives its reset line)                |
 | `supply`  | the power supply the channel is on; a short on one channel can pull down the others on it     |
 | `console` | where the serial console of the device is, e.g. a ser2net port                                |
+| `protected` | `true`: the channel can be neither switched nor tagged over the API, e.g. the supply of the host itself |
+
+When tags are written over the API (see below), the server adds `updated_at` and `updated_by` to the channel.
 
 The first line points editors to the [JSON schema](schema/norn-config.schema.json) of the file; with the
 [YAML extension](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml) VS Code then completes
@@ -227,11 +231,47 @@ curl -s http://127.0.0.1:8080/api/v2/channels | jq -c '.[]'
 `norn-client list` prints the same list as a table:
 
 ```text
-CHANNEL  STATE  LABEL   DEVICE       PURPOSE  SUPPLY  CONSOLE
+CHANNEL  STATE            LABEL   DEVICE             PURPOSE  SUPPLY  CONSOLE
 1        off
-2        on     O3C-71  O3C .71      power    psu-a   ser2net:2000
+2        on               O3C-71  O3C .71            power    psu-a   ser2net:2000
 ...
+8        on (protected)   host    this Raspberry Pi  power
+
 ```
+
+#### Writing tags
+
+With `norn server --allow-tag-write` (or `NORN_ALLOW_TAG_WRITE=true`) clients can change `label`, `device`,
+`purpose` and `console` of a channel; the server writes them to the `--config` file, keeping its comments.
+`supply` and `protected` can only be changed in the file.
+
+```sh
+norn-client tag 2 --label O3C-71 --device "O3C .71" --console ser2net:2000
+norn-client tag 2 --console ""     # remove one tag
+norn-client tag 2 --clear          # remove label, device, purpose and console
+```
+
+`norn-client tag` stores `user@host` as `updated_by`; the server does not check it. Over REST,
+`GET /api/v2/channels/<n>` returns a channel with an `ETag`, and `PATCH /api/v2/channels/<n>` takes a JSON
+merge patch (a string sets a tag, `null` removes it) with that ETag in `If-Match`:
+
+```sh
+curl -s -X PATCH http://127.0.0.1:8080/api/v2/channels/2 \
+  -H 'If-Match: "3f2a…"' -H 'Content-Type: application/merge-patch+json' \
+  -d '{"console": "ser2net:2000", "updated_by": "ci"}'
+```
+
+| Status | When |
+|---|---|
+| `204` | written; the response carries the new `ETag` |
+| `400` | unknown field, a file-only field, or not a string or `null` |
+| `403` | writing is not enabled, or the channel is `protected` |
+| `409` | the file was edited by hand since the server read it: reload the server first |
+| `412` | the tags were changed since the `ETag` was read |
+| `422` | the result would be refused by the server, e.g. a label used twice or an unknown purpose |
+| `428` | `If-Match` is missing |
+
+A protected channel can still be read; switching it over `/api/v1` returns `403`.
 
 The design, the split of the checks between schema and server, and the planned generator for the file are
 described in [doc/architecture/channel-tags.md](doc/architecture/channel-tags.md).

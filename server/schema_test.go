@@ -116,6 +116,9 @@ func TestTheSchemaAndTheServerAgree(t *testing.T) {
 		{"index is no number", "channels:\n  power:\n    label: x\n", false, false},
 		{"unknown purpose", "channels:\n  1:\n    purpose: rest\n", false, false},
 		{"purpose is a list", "channels:\n  1:\n    purpose: [power]\n", false, false},
+		{"protected", "channels:\n  1: { label: host, protected: true }\n", true, true},
+		{"protected is no bool", "channels:\n  1: { protected: yes please }\n", false, false},
+		{"written by the server", "channels:\n  1: { updated_at: \"2026-12-04T16:30:00Z\", updated_by: me }\n", true, true},
 		{"same supply twice", "channels:\n  1: { supply: a }\n  2: { supply: a }\n", true, true},
 		// Channel 0 does not exist on any device: the schema rejects it, the
 		// server when it compares the tags with the device.

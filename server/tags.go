@@ -39,6 +39,13 @@ type ChannelTags struct {
 	// Console tells where the serial console of the device is, e.g.
 	// "ser2net:2000"
 	Console string `yaml:"console"`
+	// Protected channels can be neither switched nor tagged over the API,
+	// e.g. the supply of the host itself. Only the file can change it.
+	Protected bool `yaml:"protected"`
+	// UpdatedAt is when the tags were last written over the API, in RFC 3339
+	UpdatedAt string `yaml:"updated_at"`
+	// UpdatedBy is who wrote the tags last, as the client claims it
+	UpdatedBy string `yaml:"updated_by"`
 }
 
 // Purposes are the values a channel's purpose can have. A purpose decides

@@ -6,6 +6,7 @@ package server
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -49,7 +50,14 @@ type ServerConfig struct {
 	// ConfigPath is the file the tags were read from. When it is set, Serve
 	// reads the file again on SIGHUP.
 	ConfigPath string
-	tagsMutex  sync.RWMutex
+	// AllowTagWrite enables PATCH /api/v2/channels/{index}, which writes the
+	// tags to ConfigPath.
+	AllowTagWrite bool
+	// Now returns the time for updated_at; nil means time.Now.
+	Now       func() time.Time
+	tagsMutex sync.RWMutex
+	// writeMutex is held while the file is written or read again
+	writeMutex sync.Mutex
 	// busy holds a token while a request uses the device
 	busy     chan struct{}
 	busyOnce sync.Once
@@ -108,13 +116,25 @@ type info struct {
 // A channel describes one output channel with its tags and its state.
 // This is part of the JSON v2 API
 type channel struct {
-	Index   uint   `json:"index"`
-	On      bool   `json:"on"`
-	Label   string `json:"label,omitempty"`
-	Device  string `json:"device,omitempty"`
-	Purpose string `json:"purpose,omitempty"`
-	Supply  string `json:"supply,omitempty"`
-	Console string `json:"console,omitempty"`
+	Index     uint   `json:"index"`
+	On        bool   `json:"on"`
+	Label     string `json:"label,omitempty"`
+	Device    string `json:"device,omitempty"`
+	Purpose   string `json:"purpose,omitempty"`
+	Supply    string `json:"supply,omitempty"`
+	Console   string `json:"console,omitempty"`
+	Protected bool   `json:"protected,omitempty"`
+	UpdatedAt string `json:"updated_at,omitempty"`
+	UpdatedBy string `json:"updated_by,omitempty"`
+}
+
+// newChannel combines the state of a channel with its tags.
+func newChannel(index uint, on bool, tags ChannelTags) channel {
+	return channel{
+		Index: index, On: on,
+		Label: tags.Label, Device: tags.Device, Purpose: tags.Purpose, Supply: tags.Supply,
+		Console: tags.Console, Protected: tags.Protected, UpdatedAt: tags.UpdatedAt, UpdatedBy: tags.UpdatedBy,
+	}
 }
 
 const minChannel = 1 // the lowe bound of the output channels
@@ -128,6 +148,8 @@ func newMux(serv *ServerConfig) http.Handler {
 	// API version v2 aka JSON API
 	router.HandleFunc("GET /api/v2/info", serv.info)
 	router.HandleFunc("GET /api/v2/channels", serv.channels)
+	router.HandleFunc("GET /api/v2/channels/{index}", serv.getChannel)
+	router.HandleFunc("PATCH /api/v2/channels/{index}", serv.patchChannel)
 
 	return router
 }
@@ -205,12 +227,11 @@ func (serv *ServerConfig) channels(w http.ResponseWriter, r *http.Request) {
 			fmt.Println(message)
 			return
 		}
-		c := channel{Index: index, On: response.Status}
+		var t ChannelTags
 		if tags != nil {
-			t := tags.Channels[index]
-			c.Label, c.Device, c.Purpose, c.Supply, c.Console = t.Label, t.Device, t.Purpose, t.Supply, t.Console
+			t = tags.Channels[index]
 		}
-		channels = append(channels, c)
+		channels = append(channels, newChannel(index, response.Status, t))
 	}
 	replyJSON(w, channels)
 }
@@ -226,6 +247,8 @@ func (serv *ServerConfig) currentTags() *Tags {
 // read, or does not fit the device, the tags in use are kept, so a mistake
 // in the file does not stop the service.
 func (serv *ServerConfig) ReloadTags() error {
+	serv.writeMutex.Lock()
+	defer serv.writeMutex.Unlock()
 	tags, err := LoadTags(serv.ConfigPath)
 	if err != nil {
 		return err
@@ -233,9 +256,7 @@ func (serv *ServerConfig) ReloadTags() error {
 	if err := tags.checkChannels(minChannel, serv.maxChannel); err != nil {
 		return fmt.Errorf("%s: %w", serv.ConfigPath, err)
 	}
-	serv.tagsMutex.Lock()
-	defer serv.tagsMutex.Unlock()
-	serv.Tags = tags
+	serv.setTags(tags)
 	return nil
 }
 
@@ -288,6 +309,13 @@ func (serv *ServerConfig) writeRelayHandler(w http.ResponseWriter, r *http.Reque
 	if channel, err = serv.getRelayIndex(index); err != nil {
 		replyTextContent(w, r, http.StatusBadRequest, err.Error())
 		fmt.Println(err.Error())
+		return
+	}
+
+	if serv.channelTags(uint(channel)).Protected {
+		message := fmt.Sprintf("channel %d is protected", channel)
+		replyTextContent(w, r, http.StatusForbidden, message)
+		fmt.Println(message)
 		return
 	}
 
@@ -490,6 +518,9 @@ func replyTextContent(w http.ResponseWriter, r *http.Request, status int, conten
 // Serve waits for incoming http requests and handles them
 // This is a blocking function. In case of an error it returns
 func Serve(server *ServerConfig) error {
+	if server.AllowTagWrite && server.ConfigPath == "" {
+		return errors.New("--allow-tag-write needs a configuration file (--config) to write the tags to")
+	}
 	if err := server.getMaxChannels(); err != nil {
 		return err
 	}
