@@ -29,6 +29,7 @@ go test ./...       # tests
 tinygo test ./pkg/norn                               # pkg/norn tests with TinyGo, as the firmware builds it
 tinygo test -c -o /tmp/n.elf -target=pico ./pkg/norn # build pkg/norn for the Pico
 golangci-lint run   # lint (ships with the dev container image)
+go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./... # known vulnerabilities, as in CI
 make diagrams       # render doc/*/diagrams/*.dot to SVG; commit both
 ```
 
@@ -39,6 +40,8 @@ The version is injected via `-ldflags "-X github.com/nornforge/norn/version.Vers
 - The dev container (`.devcontainer/devcontainer.json`) and the workflows (`.github/workflows/*.yml`) each
   name a Go version. They may differ for a while, but aim for the same one: when bumping Go in one place,
   check the other.
+- The release toolchain is pinned to a Go patch release in `go.yml` and `release.yml`; change both together.
+  Dependabot does not update it: when `govulncheck` reports the standard library, bump it and release.
 - TinyGo (dev container and the `tinygo` job in `go.yml`) uses the same version as the firmware repository;
   bump it together with the firmware.
 - A change to the protocol in `pkg/norn` affects the firmware. Add new command types at the end, never

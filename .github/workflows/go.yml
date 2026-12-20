@@ -48,14 +48,21 @@ jobs:
       - name: 🧪 Test
         run: go test -v ./...
 
-      # Releases are built with a current Go, so they carry its fixes
+      # Releases are built with a current Go, so they carry its fixes. Keep the
+      # version the same as in release.yml, so the scan below covers the
+      # standard library the release is built with.
       - name: 🏗️ Set up Go (release toolchain)
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.27'
+          go-version: '1.27.5'
 
       - name: 🧪 Test with the release toolchain
         run: go test ./...
+
+      # Fails on known vulnerabilities the code can reach, in the modules and in
+      # the standard library. Dependabot does not cover the standard library.
+      - name: 🛡️ Known vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
       - name: 🔧 Install syft
         uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4

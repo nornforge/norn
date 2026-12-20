@@ -23,11 +23,12 @@ jobs:
         with:
           fetch-depth: 0
       # A current Go rather than the minimum from go.mod, so the released
-      # binaries carry its fixes. CI tests with both.
+      # binaries carry its fixes. CI tests with both. The exact version, so it is
+      # the one go.yml scans for known vulnerabilities; update both together.
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.27'
+          go-version: '1.27.5'
       - name: Test
         run: go test ./...
       - name: Install syft
